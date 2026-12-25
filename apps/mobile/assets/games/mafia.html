@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>مدينة المافيا</title>
+  <style>
+    :root { color-scheme: dark; font-family: Tahoma,Arial,sans-serif; background:#090d16; color:#f1f5f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:#090d16; }
+    main { max-width:520px; margin:0 auto; padding:12px; }
+    .card { padding:16px; border:1px solid #263449; border-radius:16px; background:#131c2e; }
+    h1 { margin:0; color:#fb7185; font-size:22px; }
+    h2 { margin:12px 0 8px; font-size:18px; }
+    p { line-height:1.55; }
+    .muted { color:#94a3b8; font-size:13px; }
+    .status { padding:9px 11px; margin:12px 0; border-radius:10px; background:#1e293b; }
+    .error { color:#fecaca; background:#7f1d1d; }
+    .role { padding:14px; margin:12px 0; border:2px solid #38bdf8; border-radius:12px; background:linear-gradient(135deg,#1e293b,#0f172a); }
+    .role-title { margin-bottom:5px; font-size:21px; font-weight:700; }
+    .mafia { color:#fb7185; } .doctor { color:#34d399; } .detective { color:#38bdf8; } .citizen { color:#facc15; }
+    .players,.targets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:0; list-style:none; }
+    .player,.target { min-width:0; padding:10px; border:1px solid #334155; border-radius:9px; background:#1e293b; }
+    .dead { opacity:.48; text-decoration:line-through; }
+    button { width:100%; min-height:44px; margin:5px 0; padding:10px 12px; border:0; border-radius:10px; background:#e11d48; color:white; font:inherit; font-weight:700; cursor:pointer; }
+    button.action { background:#2563eb; } button.next { background:#059669; } button.secondary { background:#334155; }
+    button.selected { outline:2px solid #fb7185; background:#4c1d2b; }
+    button:disabled { opacity:.48; cursor:default; }
+    .news { padding:12px; margin:10px 0; border-right:4px solid #f59e0b; border-radius:8px; background:#1e293b; line-height:1.6; }
+    .win { color:#86efac; font-weight:700; }
+    @media (max-width:360px) { main{padding:8px}.card{padding:12px}.players,.targets{grid-template-columns:1fr} }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <main><section class="card">
+    <h1>🕵️ مدينة المافيا</h1>
+    <div id="room-header" class="muted">جارٍ الاتصال بالغرفة...</div>
+    <div id="status" class="status" role="status" aria-live="polite">جارٍ الاتصال...</div>
+    <div id="my-role"></div>
+    <div id="game-area"></div>
+  </section></main>
+  <script>
+    'use strict';
+    const params=new URLSearchParams(location.search);
+    const roomId=params.get('roomId')||'', userId=params.get('userId')||'';
+    const userName=params.get('userName')||'لاعب';
+    const statusEl=document.getElementById('status'), roleArea=document.getElementById('my-role'), gameArea=document.getElementById('game-area');
+    const roleDetails={
+      mafia:{title:'🔫 أنت مافيا',description:'اختروا هدفاً ليلاً وتظاهروا بالبراءة نهاراً.',css:'mafia'},
+      doctor:{title:'💉 أنت الطبيب',description:'اختر لاعباً لتحميه من هجوم المافيا كل ليلة.',css:'doctor'},
+      detective:{title:'🔍 أنت المحقق',description:'افحص لاعباً ليلاً؛ نتيجة الفحص سرية لك.',css:'detective'},
+      citizen:{title:'👨‍💼 أنت مواطن',description:'ناقشوا نهاراً وصوّتوا لإخراج المافيا.',css:'citizen'}
+    };
+    let db,authUid='',gameRef,playerRef,gameData={},myRole=null,hostRoles={},myAction=null,myVote=null,investigation=null;
+    let hostActions={},hostVotes={},subscribedMatch='',subscribedRound='',roleRef,hostRoleRef,actionRef,voteRef,myActionRef,myVoteRef,investigationRef;
+    let fatalError='',resolvingNight='',advancingDay='',resolvingVote='',endedMatch='';
+    let serverOffset=0;
+    const NIGHT_SECONDS=30,DAY_SECONDS=60,VOTE_SECONDS=30;
+
+    function escapeHtml(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
+    function shuffle(values){const result=values.slice();for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
+    function setStatus(message,error){statusEl.textContent=message;statusEl.className=error?'status error':'status';}
+    function players(){return Object.entries(gameData.players||{});}
+    function isAlive(uid){return !(gameData.alive&&gameData.alive[uid]===false);}
+    function playerName(uid){return gameData.players?.[uid]?.name||'لاعب';}
+    function phaseDeadline(seconds){return Date.now()+serverOffset+seconds*1000;}
+    function secondsRemaining(){return Math.max(0,Math.ceil((Number(gameData.phaseEndsAt||0)-(Date.now()+serverOffset))/1000));}
+    function phaseLabel(title){return `${title} · ينتهي بعد ${secondsRemaining()} ثانية`;}
+
+    function onGameEnd(winnerId,matchId){
+      const payload=JSON.stringify({type:'gameEnd',winnerId:String(winnerId),roundId:String(matchId||'')});
+      if(window.FlutterGameBridge?.postMessage)window.FlutterGameBridge.postMessage(payload);
+      if(window.ReactNativeWebView?.postMessage)window.ReactNativeWebView.postMessage(payload);
+      if(window.flutter_inappwebview?.callHandler)window.flutter_inappwebview.callHandler('onGameEnd',String(winnerId));
+    }
+
+    function showRole(){
+      if(!gameData.status||gameData.status==='waiting'||!myRole||!roleDetails[myRole]){roleArea.replaceChildren();return;}
+      const role=roleDetails[myRole];
+      roleArea.innerHTML=`<div class="role"><div class="role-title ${role.css}">${role.title}${isAlive(authUid)?'':' (ميت 💀)'}</div><div class="muted">${role.description}</div></div>`;
+    }
+    function renderPlayers(){
+      return players().map(([uid,p])=>`<li class="player ${isAlive(uid)?'':'dead'}">${escapeHtml(p.name||'لاعب')}${isAlive(uid)?'':' · خرج من اللعبة'}</li>`).join('');
+    }
+    function renderTargets(action,allowSelf){
+      const choices=players().filter(([uid])=>isAlive(uid)&&(allowSelf||uid!==authUid));
+      if(!choices.length)return '<p class="muted">لا يوجد لاعبون متاحون للاختيار.</p>';
+      return `<div class="targets">${choices.map(([uid,p])=>`<button class="target ${myAction?.targetUid===uid?'selected':'secondary'}" data-target="${escapeHtml(uid)}" data-action="${action}">${escapeHtml(p.name||'لاعب')}</button>`).join('')}</div>`;
+    }
+    function renderWaiting(isHost,onlineCount){
+      setStatus(`المتواجدون الآن: ${onlineCount} من 12`,false);
+      gameArea.innerHTML=`<h2>اللاعبون</h2><ul class="players">${renderPlayers()}</ul>${isHost?`<button id="start" ${onlineCount<6||onlineCount>12?'disabled':''}>ابدأ اللعبة ووزّع الأدوار</button><p class="muted">تحتاج اللعبة إلى 6–12 لاعباً متصلاً.</p>`:'<p class="muted">بانتظار مالك الغرفة لبدء اللعبة.</p>'}`;
+      const button=document.getElementById('start');if(button)button.onclick=startGame;
+    }
+    function renderNight(isHost){
+      setStatus(phaseLabel(`ليل الجولة ${Number(gameData.round||1)}`),false);
+      if(!isAlive(authUid)){
+        gameArea.innerHTML=`<p>💀 خرجت من اللعبة. انتظر إعلان الصباح.</p>${isHost?'<button id="end-night" class="next">إنهاء الليل</button>':''}`;
+      }else{
+        let content='<h2>🌙 حلّ الليل على المدينة</h2>';
+        if(myRole==='mafia')content+='<p>اختر هدفاً ليلياً. اختيار المافيا الأكثر تصويتاً هو الهدف.</p>'+renderTargets('night-action',false);
+        else if(myRole==='doctor')content+='<p>اختر لاعباً لتحميه هذه الليلة.</p>'+renderTargets('night-action',true);
+        else if(myRole==='detective'){
+          content+='<p>اختر لاعباً لفحصه.</p>'+renderTargets('night-action',false);
+          if(investigation)content+=`<div class="news">نتيجة الفحص: ${escapeHtml(playerName(investigation.targetUid))} ${investigation.isMafia?'من المافيا 🔫':'بريء ✅'}</div>`;
+        }else content+='<p class="muted">المدينة نائمة. انتظر انتهاء مهام الأدوار السرية.</p>';
+        if(myAction&&myRole!=='citizen')content+=`<p class="muted">تم تسجيل اختيارك: ${escapeHtml(playerName(myAction.targetUid))}</p>`;
+        if(isHost)content+='<button id="end-night" class="next">إنهاء الليل وإعلان الصباح</button>';
+        gameArea.innerHTML=content;
+      }
+      const finish=document.getElementById('end-night');if(finish)finish.onclick=resolveNight;
+      document.querySelectorAll('button[data-action="night-action"]').forEach(button=>button.onclick=()=>submitNightAction(button.dataset.target));
+    }
+    function renderDay(isHost){
+      setStatus(phaseLabel(`نهار الجولة ${Number(gameData.round||1)}`),false);
+      const reveal=gameData.lastReveal?`<p>كشف التصويت أن ${escapeHtml(playerName(gameData.lastReveal.uid))} كان ${escapeHtml(roleDetails[gameData.lastReveal.role]?.title||'لاعباً')}.</p>`:'';
+      gameArea.innerHTML=`<h2>☀️ أشرقت الشمس</h2><div class="news">${escapeHtml(gameData.news||'مرت ليلة هادئة.')}</div>${reveal}<p>ناقشوا في المايكروفون لكشف المافيا.</p>${isHost?'<button id="start-voting" class="action">بدء التصويت لطرد مشتبه به</button>':'<p class="muted">بانتظار مالك اللعبة لبدء التصويت.</p>'}`;
+      const button=document.getElementById('start-voting');if(button)button.onclick=beginVoting;
+    }
+    function renderVoting(isHost){
+      setStatus(phaseLabel(`تصويت الجولة ${Number(gameData.round||1)}`),false);
+      let choice='';
+      if(!isAlive(authUid))choice='<p class="muted">الأموات لا يصوّتون.</p>';
+      else if(myVote)choice=`<p class="win">تم تسجيل تصويتك ضد ${escapeHtml(playerName(myVote.targetUid))}.</p>`;
+      else choice='<p>اختر لاعباً تشك أنه من المافيا:</p>'+renderTargets('vote',false);
+      gameArea.innerHTML=`<h2>🗳️ وقت التصويت</h2><ul class="players">${renderPlayers()}</ul>${choice}${isHost?'<button id="resolve-vote" class="next">فرز الأصوات</button>':''}`;
+      const button=document.getElementById('resolve-vote');if(button)button.onclick=resolveVoting;
+      document.querySelectorAll('button[data-action="vote"]').forEach(item=>item.onclick=()=>submitVote(item.dataset.target));
+    }
+    function renderGameOver(isHost){
+      const winner=gameData.winnerId==='mafia'?'فاز فريق المافيا':'فاز فريق المواطنين';
+      const reveals=Object.entries(gameData.revealedRoles||{}).map(([uid,role])=>`<li class="player">${escapeHtml(playerName(uid))}: ${escapeHtml(roleDetails[role]?.title||'لاعب')}</li>`).join('');
+      setStatus('انتهت اللعبة',false);
+      gameArea.innerHTML=`<h2 class="win">🏆 ${winner}</h2><div class="news">${escapeHtml(gameData.news||'')}</div><h2>كشف الأدوار</h2><ul class="players">${reveals}</ul>${isHost?'<button id="new-game" class="secondary">لعبة جديدة</button>':''}`;
+      const button=document.getElementById('new-game');if(button)button.onclick=resetGame;
+      const endKey=`${gameData.matchId}:${gameData.winnerId}`;
+      if(gameData.matchId&&endedMatch!==endKey){endedMatch=endKey;onGameEnd(gameData.winnerId,endKey);}
+    }
+    function render(){
+      if(fatalError){setStatus(fatalError,true);roleArea.replaceChildren();gameArea.replaceChildren();return;}
+      document.getElementById('room-header').textContent=`الغرفة: ${roomId} · أهلاً ${userName}`;
+      const isHost=authUid&&gameData.hostUid===authUid;
+      const online=players().filter(([,p])=>p.online!==false).length;
+      showRole();
+      if(!gameData.status||gameData.status==='waiting')renderWaiting(isHost,online);
+      else if(gameData.status==='night')renderNight(isHost);
+      else if(gameData.status==='day')renderDay(isHost);
+      else if(gameData.status==='voting')renderVoting(isHost);
+      else if(gameData.status==='gameover')renderGameOver(isHost);
+      else setStatus('حالة لعبة غير معروفة.',true);
+    }
+
+    function subscribeMatch(matchId){
+      if(subscribedMatch===matchId)return;
+      roleRef?.off();hostRoleRef?.off();subscribedMatch=matchId;hostRoles={};myRole=null;
+      roleRef=db.ref(`mafiaRoles/${roomId}/${matchId}/${authUid}`);
+      roleRef.on('value',snapshot=>{myRole=snapshot.val();render();},showFirebaseError);
+      if(gameData.hostUid===authUid){
+        hostRoleRef=db.ref(`mafiaRoles/${roomId}/${matchId}`);
+        hostRoleRef.on('value',snapshot=>{hostRoles=snapshot.val()||{};render();maybeResolveNight();},showFirebaseError);
+      }
+    }
+    function subscribeRound(roundId){
+      if(subscribedRound===roundId)return;
+      actionRef?.off();voteRef?.off();myActionRef?.off();myVoteRef?.off();investigationRef?.off();
+      subscribedRound=roundId;myAction=null;myVote=null;investigation=null;hostActions={};hostVotes={};
+      actionRef=db.ref(`mafiaActions/${roomId}/${gameData.matchId}/${roundId}`);
+      voteRef=db.ref(`mafiaVotes/${roomId}/${gameData.matchId}/${roundId}`);
+      myActionRef=actionRef.child(authUid);myVoteRef=voteRef.child(authUid);
+      investigationRef=db.ref(`mafiaInvestigations/${roomId}/${gameData.matchId}/${roundId}/${authUid}`);
+      myActionRef.on('value',s=>{myAction=s.val();render();},showFirebaseError);
+      myVoteRef.on('value',s=>{myVote=s.val();render();},showFirebaseError);
+      investigationRef.on('value',s=>{investigation=s.val();render();},showFirebaseError);
+      if(authUid===gameData.hostUid){
+        actionRef.on('value',s=>{hostActions=s.val()||{};maybeResolveNight();},showFirebaseError);
+        voteRef.on('value',s=>{hostVotes=s.val()||{};maybeResolveVoting();},showFirebaseError);
+      }
+    }
+    function winnerFor(roles,alive){
+      let mafia=0,citizens=0;
+      Object.entries(roles||{}).forEach(([uid,role])=>{if(alive[uid]===false)return;if(role==='mafia')mafia++;else citizens++;});
+      if(mafia===0)return 'citizens';if(mafia>=citizens)return 'mafia';return null;
+    }
+    function revealedRoles(roles){return Object.fromEntries(Object.entries(roles||{}).map(([uid,role])=>[uid,role]));}
+    async function finishGame(winnerId,alive,news,roles){await gameRef.update({status:'gameover',winnerId,alive,news,revealedRoles:revealedRoles(roles)});}
+    function maybeResolveNight(){
+      if(!authUid||authUid!==gameData.hostUid||gameData.status!=='night'||!gameData.roundId||resolvingNight===gameData.roundId||!Object.keys(hostRoles).length)return;
+      const required=Object.entries(hostRoles).filter(([uid,role])=>isAlive(uid)&&['mafia','doctor','detective'].includes(role)).map(([uid])=>uid);
+      if(required.length&&required.every(uid=>hostActions[uid]))resolveNight();
+    }
+    function maybeResolveVoting(){
+      if(!authUid||authUid!==gameData.hostUid||gameData.status!=='voting'||!gameData.roundId||resolvingVote===gameData.roundId)return;
+      const required=players().filter(([uid])=>isAlive(uid)).map(([uid])=>uid);
+      if(required.length&&required.every(uid=>hostVotes[uid]))resolveVoting();
+    }
+    async function submitNightAction(targetUid){
+      try{
+        if(gameData.status!=='night'||!isAlive(authUid)||!['mafia','doctor','detective'].includes(myRole))throw new Error('لا يمكنك تنفيذ هذا الإجراء الآن.');
+        await myActionRef.set({targetUid,updatedAt:firebase.database.ServerValue.TIMESTAMP});
+      }catch(error){setStatus(error.message||'تعذر تسجيل الإجراء الليلي.',true);}
+    }
+    async function submitVote(targetUid){
+      try{if(gameData.status!=='voting'||!isAlive(authUid))throw new Error('التصويت غير متاح الآن.');await myVoteRef.set({targetUid});}
+      catch(error){setStatus(error.message||'تعذر تسجيل التصويت.',true);}
+    }
+    async function resolveNight(){
+      const roundId=gameData.roundId;if(!roundId||authUid!==gameData.hostUid||resolvingNight===roundId)return;resolvingNight=roundId;
+      try{
+        const [gameSnapshot,roleSnapshot,actionSnapshot]=await Promise.all([
+          gameRef.once('value'),db.ref(`mafiaRoles/${roomId}/${gameData.matchId}`).once('value'),actionRef.once('value')
+        ]);
+        const state=gameSnapshot.val()||{};if(state.status!=='night'||state.roundId!==roundId)return;
+        const roles=roleSnapshot.val()||{},actions=actionSnapshot.val()||{},alive={...(state.alive||{})},targets={};
+        Object.entries(actions).forEach(([uid,action])=>{if(roles[uid]==='mafia'&&alive[uid]!==false&&action?.targetUid&&alive[action.targetUid]!==false)targets[action.targetUid]=(targets[action.targetUid]||0)+1;});
+        const top=Math.max(0,...Object.values(targets)),leaders=Object.keys(targets).filter(uid=>targets[uid]===top);
+        const victim=leaders.length===1?leaders[0]:null;
+        const doctor=Object.keys(roles).find(uid=>roles[uid]==='doctor'&&alive[uid]!==false);
+        const detective=Object.keys(roles).find(uid=>roles[uid]==='detective'&&alive[uid]!==false);
+        const protectedUid=doctor&&actions[doctor]?actions[doctor].targetUid:null;
+        const inspectedUid=detective&&actions[detective]?actions[detective].targetUid:null;
+        let news='مرت ليلة هادئة.';
+        if(victim&&victim!==protectedUid){alive[victim]=false;news=`عُثر على ${playerName(victim)} خارج اللعبة هذا الصباح.`;}
+        else if(victim)news='نجح الطبيب في إنقاذ هدف المافيا هذه الليلة.';
+        if(detective&&inspectedUid&&roles[inspectedUid])await db.ref(`mafiaInvestigations/${roomId}/${state.matchId}/${roundId}/${detective}`).set({targetUid:inspectedUid,isMafia:roles[inspectedUid]==='mafia'});
+        const winner=winnerFor(roles,alive);
+        if(winner)await finishGame(winner,alive,news,roles);        else await gameRef.update({status:'day',phaseEndsAt:phaseDeadline(DAY_SECONDS),alive,news,lastReveal:null});
+      }catch(error){setStatus(error.message||'تعذر إنهاء الليل.',true);}finally{resolvingNight='';}
+    }
+    async function beginVoting(){
+      const roundId=gameData.roundId;
+      if(!roundId||authUid!==gameData.hostUid||gameData.status!=='day'||advancingDay===roundId)return;
+      advancingDay=roundId;
+      try{resolvingVote='';await gameRef.update({status:'voting',phaseEndsAt:phaseDeadline(VOTE_SECONDS)});}
+      catch(error){advancingDay='';setStatus(error.message||'تعذر بدء التصويت.',true);}
+    }
+    async function resolveVoting(){
+      const roundId=gameData.roundId;if(!roundId||authUid!==gameData.hostUid||resolvingVote===roundId)return;resolvingVote=roundId;
+      try{
+        const [gameSnapshot,roleSnapshot,voteSnapshot]=await Promise.all([
+          gameRef.once('value'),db.ref(`mafiaRoles/${roomId}/${gameData.matchId}`).once('value'),voteRef.once('value')
+        ]);
+        const state=gameSnapshot.val()||{};if(state.status!=='voting'||state.roundId!==roundId)return;
+        const roles=roleSnapshot.val()||{},votes=voteSnapshot.val()||{},alive={...(state.alive||{})},totals={};
+        Object.entries(votes).forEach(([uid,vote])=>{if(alive[uid]!==false&&vote&&alive[vote.targetUid]!==false)totals[vote.targetUid]=(totals[vote.targetUid]||0)+1;});
+        const max=Math.max(0,...Object.values(totals)),leaders=Object.keys(totals).filter(uid=>totals[uid]===max);
+        const eliminated=max>0&&leaders.length===1?leaders[0]:null;
+        if(eliminated)alive[eliminated]=false;
+        const announcement=eliminated?`صوّتت المدينة لإخراج ${playerName(eliminated)}، وكان ${roleDetails[roles[eliminated]]?.title||'مواطناً'}.`:'تعادل التصويت؛ لم يخرج أحد من المدينة.';
+        const winner=winnerFor(roles,alive);
+        if(winner)await finishGame(winner,alive,announcement,roles);
+        else{const next=Number(state.round||1)+1;await gameRef.update({status:'night',round:next,roundId:`${state.matchId}_${next}`,phaseEndsAt:phaseDeadline(NIGHT_SECONDS),alive,news:announcement,lastReveal:eliminated?{uid:eliminated,role:roles[eliminated]}:null});}
+      }catch(error){setStatus(error.message||'تعذر فرز الأصوات.',true);}finally{resolvingVote='';}
+    }
+    async function cleanupMatch(matchId){
+      if(!matchId||authUid!==gameData.hostUid)return;
+      await Promise.all([
+        db.ref(`mafiaRoles/${roomId}/${matchId}`).remove(),db.ref(`mafiaActions/${roomId}/${matchId}`).remove(),
+        db.ref(`mafiaVotes/${roomId}/${matchId}`).remove(),db.ref(`mafiaInvestigations/${roomId}/${matchId}`).remove()
+      ]);
+    }
+    async function startGame(){
+      try{
+        if(authUid!==gameData.hostUid)throw new Error('بدء اللعبة متاح لمالك الغرفة فقط.');
+        const active=players().filter(([,p])=>p.online!==false);if(active.length<6||active.length>12)throw new Error('تحتاج اللعبة إلى 6–12 لاعباً متصلاً.');
+        if(gameData.matchId)await cleanupMatch(gameData.matchId);
+        const ids=shuffle(active.map(([uid])=>uid)),mafiaCount=ids.length>=9?2:1,roles={};
+        ids.forEach((uid,index)=>{roles[uid]=index<mafiaCount?'mafia':index===mafiaCount?'doctor':index===mafiaCount+1?'detective':'citizen';});
+        const matchId=`${Date.now()}_${Math.random().toString(36).slice(2,8)}`,roundId=`${matchId}_1`,alive=Object.fromEntries(ids.map(uid=>[uid,true]));
+        await db.ref(`mafiaRoles/${roomId}/${matchId}`).set(roles);
+        await gameRef.update({status:'night',matchId,round:1,roundId,phaseEndsAt:phaseDeadline(NIGHT_SECONDS),alive,news:'بدأ الليل. نفّذوا أدواركم السرية.',lastReveal:null,winnerId:null,revealedRoles:null});
+      }catch(error){setStatus(error.message||'تعذر بدء اللعبة.',true);}
+    }
+    async function resetGame(){
+      try{
+        if(authUid!==gameData.hostUid||gameData.status!=='gameover')return;
+        if(gameData.matchId)await cleanupMatch(gameData.matchId);
+        await gameRef.update({status:'waiting',matchId:null,round:null,roundId:null,alive:null,news:null,lastReveal:null,winnerId:null,revealedRoles:null});
+        endedMatch='';
+      }catch(error){setStatus(error.message||'تعذر بدء لعبة جديدة.',true);}
+    }
+    function showFirebaseError(error){fatalError=error?.message?`تعذر الاتصال بـ Firebase: ${error.message}`:'تعذر الاتصال بـ Firebase.';render();}
+    function tickPhaseTimer(){
+      if(!['night','day','voting'].includes(gameData.status)||!gameData.phaseEndsAt)return;
+      const remaining=secondsRemaining();
+      const labels={night:`ليل الجولة ${Number(gameData.round||1)}`,day:`نهار الجولة ${Number(gameData.round||1)}`,voting:`تصويت الجولة ${Number(gameData.round||1)}`};
+      statusEl.textContent=phaseLabel(labels[gameData.status]);
+      if(remaining!==0||authUid!==gameData.hostUid)return;
+      if(gameData.status==='night')resolveNight();
+      else if(gameData.status==='day')beginVoting();
+      else if(gameData.status==='voting')resolveVoting();
+    }
+
+    async function connect(){
+      if(!roomId||!userId||/[.#$/\[\]\u0000-\u001f\u007f]/.test(roomId)){fatalError='معرف الغرفة أو اللاعب غير صالح.';render();return;}
+      let config;try{config=JSON.parse(params.get('firebaseConfig')||'{}');}catch(_){fatalError='إعداد Firebase غير صالح.';render();return;}
+      if(!config.apiKey||!config.databaseURL||!config.projectId||!window.firebase){fatalError='تعذر تهيئة Firebase. تحقق من اتصال الإنترنت وإعداد التطبيق.';render();return;}
+      try{
+        firebase.initializeApp(config);await firebase.auth().signInAnonymously();authUid=firebase.auth().currentUser.uid;db=firebase.database();
+        gameRef=db.ref(`mafiaGames/${roomId}`);const hostRef=gameRef.child('hostUid');let hostUid;
+        const currentHost=await hostRef.once('value');
+        if(currentHost.exists())hostUid=currentHost.val();
+        else{try{hostUid=(await hostRef.transaction(current=>current||authUid)).snapshot.val();}
+          catch(claimError){const established=await hostRef.once('value');if(!established.exists())throw claimError;hostUid=established.val();}}
+        if(!hostUid)throw new Error('لم يتمكن لاعب من تهيئة الغرفة.');
+        if(hostUid===authUid){const current=await gameRef.once('value');if(!current.child('status').exists())await gameRef.update({status:'waiting',round:0,createdAt:firebase.database.ServerValue.TIMESTAMP});}
+        playerRef=gameRef.child(`players/${authUid}`);
+        const [existing,playerSnapshot,state]=await Promise.all([playerRef.once('value'),gameRef.child('players').once('value'),gameRef.once('value')]);
+        if(!existing.exists()&&state.child('status').val()!=='waiting')throw new Error('لا يمكن الانضمام بعد بدء اللعبة.');
+        const online=Object.values(playerSnapshot.val()||{}).filter(p=>p.online!==false).length;
+        if(!existing.exists()&&online>=12)throw new Error('اكتمل الحد الأقصى للعبة (12 لاعباً).');
+        await playerRef.set({userId,name:userName,avatar:params.get('avatar')||'',online:true});
+        await playerRef.onDisconnect().update({online:false});
+        db.ref('.info/connected').on('value',s=>{if(s.val()===true)playerRef.update({online:true});});
+        db.ref('.info/serverTimeOffset').on('value',s=>{serverOffset=Number(s.val())||0;tickPhaseTimer();});
+        gameRef.on('value',snapshot=>{
+          gameData=snapshot.val()||{};
+          if(gameData.status!=='day')advancingDay='';
+          if(gameData.matchId)subscribeMatch(gameData.matchId);
+          if(gameData.roundId)subscribeRound(gameData.roundId);
+          render();
+        },showFirebaseError);
+        window.setInterval(tickPhaseTimer,1000);
+      }catch(error){showFirebaseError(error);}
+    }
+    connect();
+  </script>
+</body>
+</html>

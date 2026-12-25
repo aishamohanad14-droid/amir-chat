@@ -1,0 +1,70 @@
+AMIR CHAT - Backend Phase 1A Source Baseline SHA-256
+Generated: 
+2026-12-05T06:01:24+03:00
+Git: unavailable (git status: not a git repository)
+Scope: apps/api/src, apps/api/test, packages contracts, docs/openapi.yaml, .env.example
+FileCount=
+62
+
+818c01ad2f456afbe3fd92f97d71ec35821843d55f938f775253aa78945b63d9  .env.example
+0b2b64eae804abc3604a47be3f907d67dd33fe176378f96748eab0746963f866  apps/api/package.json
+3f8fff75a8de50b09a204c76cacadffec272d405966ec530f657d3a64c22a7b9  apps/api/prisma.config.ts
+2f7ba121a88bca0df63bc3dcb3816cbb4578dd150034f9f3f83d551c4ab066a4  apps/api/src/admin/admin.controller.ts
+eb529fb8475e01f637d44a46277926ac6b44a7abf1bd0c3f7a2e61ef122804a9  apps/api/src/admin/admin.module.ts
+de5d8280a867cf780fd00ed2821d66c172fdf9366de6d60986a8a246442b32d6  apps/api/src/admin/admin.service.ts
+a10dd384cb074a152adb712cd52b710bd35e15b9c800fa88b96c64a10290e122  apps/api/src/app.controller.spec.ts
+bf9238a43ba1feb122ccecd76f26f6c0a7f62f45bf6d705342b8202ba7c3f0f5  apps/api/src/app.controller.ts
+d6768b0bff16d97e1aadb366838010b4c023dbdb9c3f07374cf4dea2eafd3371  apps/api/src/app.module.ts
+273d59d0b485d67310388108772abdc7b5775f19ef813f9648fdc73145a67c20  apps/api/src/app.service.ts
+b8fdbac6c9ccaf3491b098a616abf494db16811f4d7b9a003af468f1a1d0f8e2  apps/api/src/auth/auth.controller.ts
+16434119111a5ee58c5403fc5c97da3b3399e43341424d5126f2d292742fc96c  apps/api/src/auth/auth.module.ts
+8c5693902bb336d01bf23adcfeb022cc5ce4b59f613d6f88ff05e4d99515ab28  apps/api/src/auth/auth.service.ts
+a573d5eec475b2f3a30d0a1e31c3d2d35084e7e971509f2a1e7c11e09d2d18b0  apps/api/src/common/filters/http-exception.filter.ts
+173507149f4ca6ae8b88207592300275c5e9395f138ced17ea16a4502515efef  apps/api/src/database/database.module.ts
+b22b0f4713db5d608943196e014d1898a3e79618fe543772433fb7f995a8f0ec  apps/api/src/database/prisma.module.ts
+23504d12c1fb1bced4c62d41d40b1e4f12d330758ead4c5a475498c29785b711  apps/api/src/database/prisma.service.ts
+b5acd6da89ae823ef47c7f0524d489e734f4b3e592d952cc733cb5efd769e90d  apps/api/src/database/redis.service.ts
+cf1af4df127d72c1099885402157500c7daaa1767b556bc6a4307b8f1230d3ab  apps/api/src/families/families.controller.ts
+2ee56c343c1b368adfbbe6da9e6c297947703f5c61e2c6f0e769d44315243646  apps/api/src/families/families.module.ts
+9af313b55276244e9dba3591f6822f69853fefad251e0c30607ca1f2dc074071  apps/api/src/families/families.service.ts
+902ab0409d36fd6d38171894e7df3b7f98a9f39ff75fe227c7bbe1c315d95e24  apps/api/src/friends/friends.controller.ts
+02594e3fcad665491573dc1efd2911e6d2c2e295bdae38f5d3d33b7185a23ee7  apps/api/src/friends/friends.module.ts
+24053c8cbda52d4fcafa358b178409b80c430ca0da2285b8afdd8f6177c5f44b  apps/api/src/friends/friends.service.ts
+562f1f18676a15c95337e4158181785ea2d719ed37ac5fd4707fed670519c515  apps/api/src/games/games.controller.ts
+f983dce81085c8b8da9eea8b4deb907281a8c2aa33e79867ab253ebf90356c0d  apps/api/src/games/games.module.ts
+c79602d36ac37aab5283612fc446e2afadaf94658f581eb1fc2098ace3d13713  apps/api/src/games/games.service.ts
+8d5a7b82fb903dd68b0b8184246b2a6c403c87c6edec535e587b7bba3231053e  apps/api/src/gifts/gifts.controller.ts
+97f700c2eb0e37ee64cf6c14e6753702a38639329c75edced482c431ce9cf877  apps/api/src/gifts/gifts.module.ts
+810567aa0022d8c1a757219a5afd6e4986bb7cbb316d1e2763a6b015a29bd786  apps/api/src/gifts/gifts.service.ts
+c7c3baebcb283c171d9a6705282dbef09c30a49d3f80f68784652b637cdfd584  apps/api/src/main.ts
+d4973fcbf55205503c3a9cd45e1d9b7830e569c8bc3f8ace4ee857049eda0716  apps/api/src/messaging/messaging.controller.ts
+7a3f36a667872a1b27c94f2482b0360d3d7160d9a4a8817ab6dff158c3e16d59  apps/api/src/messaging/messaging.module.ts
+36aa9b0374a2c7ecfa8f18bb758ccc5346e68e4689dc5f172e803b17c29d6139  apps/api/src/messaging/messaging.service.ts
+7ea94a6acdeb7273fb2eccf33b99148c8a3ece2464f432b5e07c49f1076a8721  apps/api/src/moderation/moderation.controller.ts
+40e54e1165753c268066d2ff39d1e7ecc40b002ae1c13b712b63d69677454e6f  apps/api/src/moderation/moderation.module.ts
+7e8a24e5d8f9f23a2211979832b8a917aea517b6bf9f493651f42afe6f988e65  apps/api/src/moderation/moderation.service.ts
+1fbcff66724740f26d52052d9b9fedff95c1470ba939b6a27443cd8b55b499ce  apps/api/src/notifications/notifications.controller.ts
+749c73d9af2c5c5aece694caa352f91a68018e773cc31345845bcdf9a8c527f9  apps/api/src/notifications/notifications.module.ts
+ea7f98443d820ce081823791505443bf46f010d9d7c4030110b25e62841fdc33  apps/api/src/notifications/notifications.service.ts
+25493221231f952ebae70e16f2112736a12a27fd801849ca73c069c69a0900bc  apps/api/src/profiles/profiles.controller.ts
+75449cd05542f8b50fc832f43ac74aaf19e1bb1871c19f938bbefa9161b7d515  apps/api/src/profiles/profiles.module.ts
+ed64e04dda0e11a77c927d2665d7b756766c38815ed826bdd5612064ab749d09  apps/api/src/profiles/profiles.service.ts
+4a029934c89611170d7fed84f37ff57b9679565615894c6456ea6329ea46240a  apps/api/src/rooms/rooms.controller.ts
+4a9bc7e5531eefd3ab268704cf998dd90a5de55b87de0f169a5b175e01c252fd  apps/api/src/rooms/rooms.module.ts
+9c99171d14ca798e0d33ddeb231997d96f620037485839af51a3e5542872be30  apps/api/src/rooms/rooms.service.ts
+adf5b6a4487ac96669d4d4ee6c2ae35f3065a91a19c793039692ef8b7d566dd1  apps/api/src/uploads/uploads.controller.ts
+08ed21fd4df0bc2bc0c168e21d8f136ba5f662d8c2a4b014f830963b00f25650  apps/api/src/uploads/uploads.module.ts
+1f75b35eaecbdaaf874a32bef16bc14edd35bb6dec2608fa557e18cf6a4973a8  apps/api/src/uploads/uploads.service.ts
+b252613cbddc2ec759c7ce0fb69a250288cde82ab913eee7c5ae06f5dd1543dd  apps/api/src/users/users.controller.ts
+ad044c80db7a4ae854d8b8e4e2ba7622a4c9641427ff7cf5a75d0f49bd0f2d34  apps/api/src/users/users.module.ts
+d98d31145b7a5b456102fc87b0b0efad71322b71b680a30c278c5e9c7e30c84a  apps/api/src/users/users.service.ts
+5928649d1594788a22f8e9cc00bcaaf1ad7f292be3f0baab8f44d72456bb7e05  apps/api/src/vip/vip.controller.ts
+e15ce9f4c85396551289f442308c054d23f99c542e5bbdefe70dafa94949071d  apps/api/src/vip/vip.module.ts
+91ceb0db01207913ce630244f9efca70fe9cca40114149a6c24580e979ad49d8  apps/api/src/vip/vip.service.ts
+6cd3d160567508525aaae19b7045a3c582686c742ab08537d206367c14da7ef3  apps/api/src/wallet/wallet.controller.ts
+e4ecf6570e6f36550938186790c84f70558294aa172930c1b39e31669ff2f8ac  apps/api/src/wallet/wallet.module.ts
+5e7b630d40f84248b9b39e7d7f038903d5572fe11c3d5838f6f2118ccf727308  apps/api/src/wallet/wallet.service.ts
+a489ed79ed81a76d58d065de1cbc81ee76ce8d730a8d0b84076732aa3b240e1d  apps/api/test/app.e2e-spec.ts
+f119dbfb49518dbc3f5373b863aeb8027b9222915e970740bf735b88cfadef32  docs/openapi.yaml
+6a25a85b5751580cd65f8f30330010518bbfbc87a74560b759a6499b899c858b  packages/api-client/src/index.ts
+cbf4c66ee6d5b00503741b99b8d09b47af5ea0682e14ccfec2d7267064f89533  packages/shared-types/src/index.ts

@@ -1,0 +1,323 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                    String                 @id @default(cuid())
+  passwordHash          String
+  googleSubject         String?                @unique
+  coinBalance           Int                    @default(1000)
+  trialGranted          Boolean                @default(false)
+  isBanned              Boolean                @default(false)
+  role                  UserRole               @default(USER)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  profile               PublicProfile?
+  sessions              Session[]
+  rotatedRefreshTokens  RotatedRefreshToken[]
+  coinTransactions      CoinTransaction[]
+  ownedConversations    Conversation[]         @relation("ConversationOwner")
+  vipSubscriptions      VipSubscription[]
+  nobilitySubscriptions NobilitySubscription[]
+}
+
+model PublicProfile {
+  id                     String               @id
+  handle                 String               @unique
+  displayName            String
+  avatarUrl              String?
+  bio                    String               @default("")
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  user                   User                 @relation(fields: [id], references: [id], onDelete: Cascade)
+  hostedRooms            Room[]               @relation("RoomHostProfile")
+  sentGifts              GiftTransaction[]    @relation("GiftSenderProfile")
+  receivedGifts          GiftTransaction[]    @relation("GiftReceiverProfile")
+  chatMessages           ChatMessage[]        @relation("MessageSenderProfile")
+  roomSeats              RoomSeat[]
+  roomBans               RoomBan[]
+  outgoingFriendRequests FriendRequest[]      @relation("FriendRequestSender")
+  incomingFriendRequests FriendRequest[]      @relation("FriendRequestReceiver")
+  friendshipsAsA         Friendship[]         @relation("FriendshipA")
+  friendshipsAsB         Friendship[]         @relation("FriendshipB")
+  ownedBlocks            UserBlock[]          @relation("UserBlocksOwner")
+  receivedBlocks         UserBlock[]          @relation("UserBlocksTarget")
+  directConversationsAsA DirectConversation[] @relation("DirectConversationA")
+  directConversationsAsB DirectConversation[] @relation("DirectConversationB")
+  directMessages         DirectMessage[]      @relation("DirectMessageSender")
+  receivedNotifications  AppNotification[]    @relation("NotificationRecipient")
+  sentNotifications      AppNotification[]    @relation("NotificationActor")
+  presence               UserPresence?
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  tokenHash        String    @unique
+  refreshTokenHash String?   @unique
+  expiresAt        DateTime
+  refreshExpiresAt DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RotatedRefreshToken {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Room {
+  id          String            @id @default(cuid())
+  title       String
+  description String            @default("")
+  category    String            @default("talk")
+  hostId      String
+  coverUrl    String?
+  imageUrl    String?
+  seatCount   Int               @default(15)
+  isLive      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  host        PublicProfile     @relation("RoomHostProfile", fields: [hostId], references: [id], onDelete: Cascade)
+  seats       RoomSeat[]
+  bans        RoomBan[]
+  gifts       GiftTransaction[]
+  userBlocks  UserBlock[]
+
+  @@index([hostId])
+  @@index([isLive])
+}
+
+model RoomSeat {
+  roomId    String
+  seatIndex Int
+  userId    String
+  isMuted   Boolean       @default(false)
+  joinedAt  DateTime      @default(now())
+  room      Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      PublicProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, seatIndex])
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model RoomBan {
+  roomId    String
+  userId    String
+  reason    String?       @db.VarChar(240)
+  createdAt DateTime      @default(now())
+  room      Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      PublicProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId, createdAt])
+}
+
+model Gift {
+  id           String            @id
+  nameEn       String
+  nameAr       String
+  price        Int
+  category     String
+  icon         String            @default("gift")
+  createdAt    DateTime          @default(now())
+  transactions GiftTransaction[]
+}
+
+model CoinTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  kind      String
+  reference String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model PurchaseReceipt {
+  tokenHash String   @id
+  productId String
+  createdAt DateTime @default(now())
+}
+
+model Conversation {
+  id        String        @id @default(cuid())
+  kind      String
+  ownerId   String?
+  roomId    String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  owner     User?         @relation("ConversationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  messages  ChatMessage[]
+
+  @@index([ownerId, kind, updatedAt])
+  @@index([roomId, kind, updatedAt])
+}
+
+model ChatMessage {
+  id             String        @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String        @db.VarChar(4000)
+  createdAt      DateTime      @default(now())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         PublicProfile @relation("MessageSenderProfile", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model GiftTransaction {
+  id         String        @id @default(cuid())
+  senderId   String
+  receiverId String
+  giftId     String
+  roomId     String?
+  coins      Int
+  createdAt  DateTime      @default(now())
+  sender     PublicProfile @relation("GiftSenderProfile", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   PublicProfile @relation("GiftReceiverProfile", fields: [receiverId], references: [id], onDelete: Cascade)
+  gift       Gift          @relation(fields: [giftId], references: [id])
+  room       Room?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([senderId, createdAt])
+  @@index([receiverId, createdAt])
+  @@index([roomId, createdAt])
+}
+
+model VipSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  tier      Int
+  startsAt  DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model NobilitySubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  tier      String
+  startsAt  DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model FriendRequest {
+  id         String        @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     String        @default("PENDING")
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  sender     PublicProfile @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   PublicProfile @relation("FriendRequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status, createdAt])
+  @@index([senderId, status, createdAt])
+}
+
+model Friendship {
+  userAId   String
+  userBId   String
+  createdAt DateTime      @default(now())
+  userA     PublicProfile @relation("FriendshipA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     PublicProfile @relation("FriendshipB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@id([userAId, userBId])
+  @@index([userBId, createdAt])
+}
+
+model UserBlock {
+  id           String         @id @default(cuid())
+  ownerId      String
+  targetUserId String?
+  roomId       String?
+  createdAt    DateTime       @default(now())
+  owner        PublicProfile  @relation("UserBlocksOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  targetUser   PublicProfile? @relation("UserBlocksTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  room         Room?          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, targetUserId])
+  @@unique([ownerId, roomId])
+  @@index([targetUserId])
+  @@index([roomId])
+}
+
+model DirectConversation {
+  id        String          @id @default(cuid())
+  userAId   String
+  userBId   String
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  userA     PublicProfile   @relation("DirectConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     PublicProfile   @relation("DirectConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages  DirectMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userAId, updatedAt])
+  @@index([userBId, updatedAt])
+}
+
+model DirectMessage {
+  id             String             @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String             @db.VarChar(4000)
+  createdAt      DateTime           @default(now())
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         PublicProfile      @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model AppNotification {
+  id          String         @id @default(cuid())
+  recipientId String
+  actorId     String?
+  type        String
+  title       String         @db.VarChar(160)
+  body        String         @db.VarChar(500)
+  metadata    Json           @default("{}")
+  readAt      DateTime?
+  createdAt   DateTime       @default(now())
+  recipient   PublicProfile  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       PublicProfile? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model UserPresence {
+  userId     String        @id
+  isOnline   Boolean       @default(false)
+  lastSeenAt DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  user       PublicProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,8 @@
+AMIR CHAT - F3 Implementation Baseline
+Generated: 
+2026-12-05T22:46:12+03:00
+Scope: app.service.ts and app.service.spec.ts
+FileCount=2
+
+585ab8c681d5a158ee827db7b507eabbf574a5ee22123af6bc6f290d21972174  apps/api/src/app.service.ts
+d8699a1bc8579e097ea3344374e0cfdcc55d882bbce849b1c6b3059e26f13dd8  apps/api/src/app.service.spec.ts

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>لعبة بلوت - أمير شات</title>
+  <style>
+    :root{--felt:#542b0d;--panel:rgba(15,23,42,.94);--gold:#fbbf24}
+    *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+    body{margin:0;padding:8px;background:radial-gradient(circle at center,#854d0e,#451a03);font-family:'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;min-height:100vh;color:#fff;overflow:hidden}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:8px 12px;border-radius:14px;border:1px solid #ffffff26;font-size:12px}
+    .score{text-align:center}.score strong{display:block;color:var(--gold);font-size:18px}
+    .mode{max-width:45%;padding:5px 10px;border-radius:20px;background:#047857;border:1px solid #6ee7b7;text-align:center;font-weight:700}
+    .table-area{position:relative;flex:1;min-height:220px;display:flex;align-items:center;justify-content:center;margin:8px 0}
+    .player{position:absolute;background:#000a;border:1.5px solid transparent;border-radius:12px;padding:5px 9px;font-size:11px;text-align:center}
+    .player.active{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
+    .player small{display:block;color:#cbd5e1;font-size:10px}
+    .north{top:0}.east{right:0}.west{left:0}
+    .center{position:relative;width:min(230px,65vw);height:190px;display:flex;align-items:center;justify-content:center}
+    .played{position:absolute}.bottom{bottom:4px}.top{top:4px}.right{right:10px}.left{left:10px}
+    .card{width:53px;height:76px;flex:0 0 auto;background:#fff;border-radius:8px;box-shadow:0 3px 8px #0008;color:#111827;display:flex;flex-direction:column;justify-content:space-between;padding:4px 5px;font-weight:700}
+    .card.red{color:#dc2626}.card.black{color:#111827}
+    .card-top{font-size:13px;line-height:1.05}.card-center{font-size:23px;text-align:center}
+    .hand-panel{background:var(--panel);padding:10px 6px 14px;border-radius:16px 16px 0 0;border-top:1px solid #ffffff26}
+    .status{text-align:center;color:var(--gold);font-weight:700;font-size:12px;min-height:20px;margin-bottom:8px}
+    .hand{display:flex;justify-content:center;align-items:flex-end;height:84px;overflow-x:auto;padding:0 8px}
+    .hand .card{margin-left:-17px;border:1px solid #cbd5e1;cursor:pointer;transition:transform .15s}
+    .hand .card:first-child{margin-left:0}.hand .card.disabled{filter:brightness(.5);pointer-events:none}
+    .hand .card.playable:active,.hand .card.playable:hover{transform:translateY(-10px);box-shadow:0 0 12px var(--gold);z-index:5}
+    .bid-box{width:min(300px,85vw);background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:12px;text-align:center}
+    .bid-card{display:flex;justify-content:center;margin:8px}
+    .buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+    button{border:0;border-radius:10px;padding:9px 11px;color:#fff;font-weight:700;font-size:12px;cursor:pointer}
+    button:disabled{opacity:.45}.sun{background:#d97706}.trump{background:#2563eb}.pass{background:#475569}.restart{background:#10b981;width:100%;margin-top:10px}
+    .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:#000c;z-index:10}
+    .overlay.show{display:flex}.result{width:min(340px,90vw);padding:18px;background:#1e293b;border:2px solid var(--gold);border-radius:18px;text-align:center}
+    @media(max-width:360px){.card{width:47px;height:68px}.hand .card{margin-left:-19px}.top-bar{font-size:10px}.player{font-size:10px;padding:4px 6px}}
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="score"><span>لنا (أنت وخويك)</span><strong id="us-score">0</strong></div>
+    <div class="mode" id="mode-label">جاري التوزيع</div>
+    <div class="score"><span>لهم (الخصوم)</span><strong id="them-score">0</strong></div>
+  </div>
+  <div class="table-area">
+    <div class="player north" id="player-2">خويك<small>8 ورقات</small></div>
+    <div class="player east" id="player-1">خصم 1<small>8 ورقات</small></div>
+    <div class="player west" id="player-3">خصم 2<small>8 ورقات</small></div>
+    <div class="center" id="center"></div>
+  </div>
+  <div class="hand-panel">
+    <div class="status" id="status">جاري توزيع ورق البلوت...</div>
+    <div class="hand" id="hand"></div>
+  </div>
+  <div class="overlay" id="result-overlay">
+    <div class="result">
+      <h2 id="result-title" style="color:var(--gold);margin-top:0"></h2>
+      <p id="result-text"></p>
+      <button class="restart" id="restart">لعب جولة جديدة</button>
+    </div>
+  </div>
+  <script>
+    'use strict';
+    const suits=[
+      {id:'spades',symbol:'♠',name:'سبيت',color:'black'},
+      {id:'hearts',symbol:'♥',name:'هاص',color:'red'},
+      {id:'clubs',symbol:'♣',name:'شيريا',color:'black'},
+      {id:'diamonds',symbol:'♦',name:'ديمن',color:'red'}
+    ];
+    const ranks=[
+      {label:'7',order:1,sunPower:1,sunPts:0,trumpPower:1,trumpPts:0},
+      {label:'8',order:2,sunPower:2,sunPts:0,trumpPower:2,trumpPts:0},
+      {label:'9',order:3,sunPower:3,sunPts:0,trumpPower:7,trumpPts:14},
+      {label:'10',order:4,sunPower:7,sunPts:10,trumpPower:5,trumpPts:10},
+      {label:'J',order:5,sunPower:4,sunPts:2,trumpPower:8,trumpPts:20},
+      {label:'Q',order:6,sunPower:5,sunPts:3,trumpPower:3,trumpPts:3},
+      {label:'K',order:7,sunPower:6,sunPts:4,trumpPower:4,trumpPts:4},
+      {label:'A',order:8,sunPower:8,sunPts:11,trumpPower:6,trumpPts:11}
+    ];
+    const names=['أنت','خصم 1','خويك','خصم 2'];
+    const state={
+      hands:[[],[],[],[]],dealer:0,turn:1,bidRound:1,passes:0,stage:'bidding',
+      upCard:null,gameType:null,trump:null,buyer:null,trick:[],scores:{us:0,them:0},
+      trickPoints:{us:0,them:0},tricksPlayed:0,busy:false
+    };
+    const $=id=>document.getElementById(id);
+    const teamOf=player=>player%2===0?'us':'them';
+    const teamName=team=>team==='us'?'لنا':'لهم';
+    const cardKey=card=>`${card.suit}-${card.label}`;
+    function shuffle(cards){
+      for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]]}
+      return cards;
+    }
+    function makeDeck(){
+      const deck=[];
+      suits.forEach(s=>ranks.forEach(r=>deck.push({suit:s.id,symbol:s.symbol,color:s.color,...r})));
+      return shuffle(deck);
+    }
+    function sortHands(){state.hands.forEach(hand=>hand.sort((a,b)=>suits.findIndex(s=>s.id===a.suit)-suits.findIndex(s=>s.id===b.suit)||b.order-a.order))}
+    function cardHtml(card,extra=''){
+      return `<div class="card ${card.color} ${extra}"><div class="card-top">${card.label} ${card.symbol}</div><div class="card-center">${card.symbol}</div></div>`;
+    }
+    function updateScore(){
+      $('us-score').textContent=state.scores.us;
+      $('them-score').textContent=state.scores.them;
+    }
+    function startRound(){
+      const deck=makeDeck();
+      state.hands=[[],[],[],[]];
+      for(let i=0;i<20;i++)state.hands[i%4].push(deck[i]);
+      state.upCard=deck[20];
+      remainingDeck=deck.slice(21);
+      state.turn=(state.dealer+1)%4;
+      state.bidRound=1;state.passes=0;state.gameType=null;state.trump=null;state.buyer=null;
+      state.trick=[];state.trickPoints={us:0,them:0};state.tricksPlayed=0;state.stage='bidding';state.busy=false;
+      sortHands();render();scheduleBot();
+    }
+    function renderPlayers(){
+      for(let i=1;i<4;i++){
+        const el=$(`player-${i}`);
+        el.classList.toggle('active',state.turn===i);
+        el.querySelector('small').textContent=`${state.hands[i].length} ورقات`;
+      }
+    }
+    function renderTrick(){
+      const center=$('center');
+      center.innerHTML='';
+      if(state.stage==='bidding'){
+        const availableSuits=state.bidRound===1?suits.filter(s=>s.id===state.upCard.suit):suits.filter(s=>s.id!==state.upCard.suit);
+        const trumpButtons=availableSuits.map(s=>`<button class="trump" data-type="trump" data-suit="${s.id}">حكم ${s.symbol}</button>`).join('');
+        center.innerHTML=`<div class="bid-box"><div>الورقة المكشوفة</div><div class="bid-card">${cardHtml(state.upCard)}</div><div>${state.bidRound===1?'الدورة الأولى':'الدورة الثانية'}</div><div class="buttons"><button class="sun" data-type="sun">صن ☀️</button>${trumpButtons}<button class="pass" data-type="pass">بس</button></div></div>`;
+        center.querySelectorAll('button').forEach(button=>button.onclick=()=>humanBid(button.dataset.type,button.dataset.suit||null));
+        center.querySelectorAll('button').forEach(button=>button.disabled=state.turn!==0);
+        return;
+      }
+      state.trick.forEach(({player,card})=>{
+        const pos=player===0?'played bottom':player===2?'played top':player===1?'played right':'played left';
+        center.insertAdjacentHTML('beforeend',cardHtml(card,pos));
+      });
+    }
+    function renderHand(){
+      $('hand').innerHTML=state.hands[0].map(card=>{
+        const playable=state.stage==='playing'&&state.turn===0&&isLegalCard(0,card);
+        return `<div class="card ${card.color} ${playable?'playable':'disabled'}" data-suit="${card.suit}" data-label="${card.label}"><div class="card-top">${card.label} ${card.symbol}</div><div class="card-center">${card.symbol}</div></div>`;
+      }).join('');
+      $('hand').querySelectorAll('.card.playable').forEach(el=>el.onclick=()=>playCard(0,el.dataset.suit,el.dataset.label));
+    }
+    function render(){
+      updateScore();renderPlayers();renderTrick();renderHand();
+      if(state.stage==='bidding'){
+        const up=suits.find(s=>s.id===state.upCard.suit);
+        $('mode-label').textContent=`الشراء · الدورة ${state.bidRound}`;
+        $('status').textContent=state.turn===0?`الورقة المكشوفة: ${state.upCard.label} ${up.name} — اختر أو قل بس`:`دور ${names[state.turn]} في الشراء`;
+      }else if(state.stage==='playing'){
+        const mode=state.gameType==='sun'?'صن ☀️':`حكم ${suits.find(s=>s.id===state.trump).symbol}`;
+        $('mode-label').textContent=mode;
+        $('status').textContent=state.turn===0?'دورك — اتبع النوع إن أمكن':`دور ${names[state.turn]}`;
+      }
+    }
+    function bidOptions(type,suit){
+      if(type==='sun')return true;
+      if(type!=='trump')return false;
+      return state.bidRound===1?suit===state.upCard.suit:suit!==state.upCard.suit;
+    }
+    function humanBid(type,suit){
+      if(state.stage!=='bidding'||state.turn!==0||!bidOptions(type,suit))return;
+      placeBid(0,type,suit);
+    }
+    function botBid(player){
+      const hand=state.hands[player];
+      const suitScore=suit=>hand.filter(c=>c.suit===suit).reduce((sum,c)=>sum+(c.label==='J'?5:c.label==='A'?4:c.label==='9'?3:c.label==='10'?2:c.label==='K'?1:0),0);
+      if(state.bidRound===1){
+        const upSuit=state.upCard.suit;
+        const upScore=suitScore(upSuit)+(state.upCard.label==='J'?5:state.upCard.label==='A'?4:state.upCard.label==='9'?3:state.upCard.label==='10'?2:0);
+        if(hand.filter(c=>c.suit===upSuit).length>=3&&upScore>=8)return {type:'trump',suit:upSuit};
+        if(hand.reduce((sum,c)=>sum+c.sunPts,0)>=24)return {type:'sun',suit:null};
+      }else{
+        const options=suits.filter(s=>s.id!==state.upCard.suit).map(s=>({suit:s.id,score:suitScore(s.id)})).sort((a,b)=>b.score-a.score);
+        if(options[0]&&hand.filter(c=>c.suit===options[0].suit).length>=3&&options[0].score>=10)return {type:'trump',suit:options[0].suit};
+        if(hand.reduce((sum,c)=>sum+c.sunPts,0)>=28)return {type:'sun',suit:null};
+      }
+      return {type:'pass',suit:null};
+    }
+    function placeBid(player,type,suit){
+      if(player!==state.turn||state.stage!=='bidding')return;
+      if(type==='pass'){
+        state.passes++;
+        if(state.passes===4){
+          if(state.bidRound===1){state.bidRound=2;state.passes=0;state.turn=(state.dealer+1)%4;render();scheduleBot()}
+          else{state.dealer=(state.dealer+1)%4;$('status').textContent='مرّ الجميع في الدورتين، تتم إعادة التوزيع';setTimeout(startRound,900)}
+          return;
+        }
+      }else{
+        state.gameType=type;state.trump=type==='trump'?suit:null;state.buyer=player;dealRemainingCards();
+        return;
+      }
+      state.turn=(state.turn+1)%4;render();scheduleBot();
+    }
+    function dealRemainingCards(){
+      let index=21;
+      state.hands[state.buyer].push(state.upCard);
+      for(let player=0;player<4;player++){
+        const count=player===state.buyer?2:3;
+        for(let i=0;i<count;i++)state.hands[player].push(makeDeckCardAt(index++));
+      }
+      sortHands();state.turn=(state.dealer+1)%4;state.stage='playing';render();scheduleBot();
+    }
+    let remainingDeck=[];
+    function makeDeckCardAt(index){return remainingDeck[index-21]}
+    function isLegalCard(player,card){
+      if(state.stage!=='playing'||state.turn!==player||state.busy)return false;
+      if(!state.trick.length)return true;
+      const led=state.trick[0].card.suit;
+      return !state.hands[player].some(c=>c.suit===led)||card.suit===led;
+    }
+    function strength(card){
+      const isTrump=state.gameType==='trump'&&card.suit===state.trump;
+      return isTrump?100+card.trumpPower:card.sunPower;
+    }
+    function trickWinner(){
+      const led=state.trick[0].card.suit;
+      return state.trick.reduce((best,item)=>{
+        const bestTrump=state.gameType==='trump'&&best.card.suit===state.trump;
+        const itemTrump=state.gameType==='trump'&&item.card.suit===state.trump;
+        if(itemTrump&&!bestTrump)return item;
+        if(bestTrump&&!itemTrump)return best;
+        if(item.card.suit===best.card.suit&&strength(item.card)>strength(best.card))return item;
+        if(!bestTrump&&!itemTrump&&item.card.suit===led&&best.card.suit!==led)return item;
+        return best;
+      },state.trick[0]);
+    }
+    function cardPoints(card){
+      const isTrump=state.gameType==='trump'&&card.suit===state.trump;
+      return isTrump?card.trumpPts:card.sunPts;
+    }
+    function playCard(player,suit,label){
+      if(state.stage!=='playing'||state.turn!==player)return;
+      const card=state.hands[player].find(c=>c.suit===suit&&c.label===label);
+      if(!card||!isLegalCard(player,card))return;
+      state.hands[player].splice(state.hands[player].indexOf(card),1);
+      state.trick.push({player,card});state.busy=true;render();
+      if(state.trick.length<4){
+        state.turn=(state.turn+1)%4;state.busy=false;render();scheduleBot();
+      }else{
+        const winner=trickWinner();
+        const points=state.trick.reduce((sum,item)=>sum+cardPoints(item.card),0);
+        state.tricksPlayed++;
+        state.trickPoints[teamOf(winner.player)]+=points+(state.tricksPlayed===8?10:0);
+        $('status').textContent=`أخذ الأكلة ${names[winner.player]} · ${points} نقطة`;
+        setTimeout(()=>{
+          state.trick=[];state.turn=winner.player;state.busy=false;
+          if(state.tricksPlayed===8)finishRound();else{render();scheduleBot()}
+        },700);
+      }
+    }
+    function botPlay(player){
+      const legal=state.hands[player].filter(card=>isLegalCard(player,card));
+      if(!legal.length)return;
+      const low=(a,b)=>strength(a)-strength(b);
+      const currentWinner=state.trick.length?trickWinner().player:null;
+      const teammateWinning=currentWinner!==null&&teamOf(currentWinner)===teamOf(player);
+      const lead=state.trick.length?state.trick[0].card.suit:null;
+      let card;
+      if(!state.trick.length){
+        const suitCounts={};state.hands[player].forEach(c=>suitCounts[c.suit]=(suitCounts[c.suit]||0)+1);
+        card=legal.slice().sort((a,b)=>suitCounts[b.suit]-suitCounts[a.suit]||low(a,b))[0];
+      }else if(teammateWinning){
+        card=legal.slice().sort(low)[0];
+      }else{
+        const winning=legal.filter(candidate=>state.trick.every(item=>{
+          const itemTrump=state.gameType==='trump'&&item.card.suit===state.trump;
+          const candidateTrump=state.gameType==='trump'&&candidate.suit===state.trump;
+          return candidateTrump&&!itemTrump||(candidate.suit===item.card.suit&&strength(candidate)>strength(item.card));
+        }));
+        card=(winning.length?winning.sort(low):legal.slice().sort(low))[0];
+      }
+      if(lead&&legal.some(c=>c.suit===lead)&&card.suit!==lead)card=legal.filter(c=>c.suit===lead).sort(low)[0];
+      playCard(player,card.suit,card.label);
+    }
+    function scheduleBot(){
+      if(state.turn===0||state.stage==='complete')return;
+      const player=state.turn;
+      setTimeout(()=>{
+        if(state.turn!==player)return;
+        if(state.stage==='bidding'){
+          const bid=botBid(player);
+          placeBid(player,bid.type,bid.suit);
+        }else if(state.stage==='playing')botPlay(player);
+      },550);
+    }
+    function finishRound(){
+      const us=state.trickPoints.us,them=state.trickPoints.them;
+      const buyerTeam=teamOf(state.buyer);
+      const winning=us===them?buyerTeam:(us>them?'us':'them');
+      const rawTotal=state.gameType==='sun'?130:162;
+      const scale=state.gameType==='sun'?5:10;
+      const roundTotal=state.gameType==='sun'?26:16;
+      const usBase=Math.floor(us/scale);
+      const themBase=Math.floor(them/scale);
+      const leftover=roundTotal-usBase-themBase;
+      const usRemainder=us%scale;
+      const themRemainder=them%scale;
+      const usRound=usBase+(usRemainder>themRemainder||usRemainder===themRemainder&&buyerTeam==='us'?leftover:0);
+      const themRound=roundTotal-usRound;
+      if(winning===buyerTeam){
+        state.scores.us+=usRound;
+        state.scores.them+=themRound;
+      }else{
+        state.scores[winning]+=roundTotal;
+      }
+      updateScore();
+      const contractSucceeded=winning===buyerTeam;
+      $('result-title').textContent=contractSucceeded?'نجح الشراء':'سقط الشراء';
+      $('result-text').textContent=`${teamName(buyerTeam)} اشتروا ${state.gameType==='sun'?'صن':'حكم'} · النقاط في الجولة: لنا ${us} — لهم ${them}. النتيجة: لنا ${state.scores.us} — لهم ${state.scores.them}`;
+      $('result-overlay').classList.add('show');
+      state.stage='complete';
+      if(state.scores.us>=152||state.scores.them>=152){
+        $('result-title').textContent=state.scores.us>=152?'فاز فريقنا! 🏆':'فاز الخصوم 🏆';
+        $('restart').textContent='مباراة جديدة';
+        $('restart').onclick=()=>{state.scores={us:0,them:0};state.dealer=(state.dealer+1)%4;$('result-overlay').classList.remove('show');$('restart').textContent='لعب جولة جديدة';$('restart').onclick=startRound;startRound()};
+      }
+    }
+    $('restart').onclick=()=>{state.dealer=(state.dealer+1)%4;$('result-overlay').classList.remove('show');startRound()};
+    $('restart').onclick=()=>{state.dealer=(state.dealer+1)%4;$('result-overlay').classList.remove('show');startRound()};
+    startRound();
+  </script>
+</body>
+</html>

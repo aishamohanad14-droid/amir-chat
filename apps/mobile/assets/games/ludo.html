@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>لودو رباعي - أمير شات</title>
+<style>
+  :root{--red:#e74c3c;--green:#2ecc71;--yellow:#f1c40f;--blue:#3498db;--bg-top:#7c3aed;--bg-bottom:#4c1d95;--panel:rgba(20,22,31,.88)}
+  *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:8px;background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom));font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:100vh;color:#fff;border-radius:20px 20px 0 0;overflow-x:hidden}
+  .top-header{width:100%;max-width:410px;display:flex;justify-content:space-between;align-items:center;padding:2px 4px}
+  .header-btn{background:#ffffff2e;border:1px solid #ffffff4d;color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:bold}.coins-pill{background:#00000073;border:1px solid #fbbf24;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:bold;color:#fde047}
+  .players-row{width:100%;max-width:410px;display:flex;justify-content:space-between;gap:8px}
+  .player-card{flex:1;background:var(--panel);padding:6px 10px;border-radius:12px;display:flex;align-items:center;gap:8px;border:2px solid transparent;transition:.3s;opacity:.45}
+  .player-card.active{opacity:1;transform:scale(1.03);box-shadow:0 0 12px #ffffff26}
+  .player-card.red.active{border-color:var(--red)}.player-card.green.active{border-color:var(--green)}.player-card.yellow.active{border-color:var(--yellow)}.player-card.blue.active{border-color:var(--blue)}
+  .player-left{display:flex;align-items:center;gap:6px}.mini-dice{background:#fff;color:#111;font-size:11px;font-weight:bold;padding:2px 6px;border-radius:6px;min-width:28px;text-align:center}
+  .avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;background:#ffffff1a}
+  .player-info{font-size:12px}.player-name{font-weight:bold;display:block}.player-score{color:#aaa;font-size:10px}
+  .board-container{padding:5px;background:#fff;border-radius:16px;box-shadow:0 12px 30px #0009}
+  .board{width:92vw;height:92vw;max-width:390px;max-height:390px;background:#fff;border-radius:10px;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);overflow:hidden;position:relative;direction:ltr}
+  .cell{border:.5px solid #e2e2e2;display:flex;align-items:center;justify-content:center;position:relative}
+  .base{grid-column:span 6;grid-row:span 6;padding:16%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16%}
+  .base.red{background:var(--red)}.base.green{background:var(--green)}.base.yellow{background:var(--yellow)}.base.blue{background:var(--blue)}
+  .base-slot{background:#fff;border-radius:50%;box-shadow:inset 0 3px 6px #0004;display:flex;align-items:center;justify-content:center}
+  .center-home{grid-column:7/10;grid-row:7/10;position:relative;background:#fff;border:1px solid #cbd5e1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .center-home::before{content:"";position:absolute;inset:0;background:conic-gradient(from -45deg,var(--green)0deg 90deg,var(--yellow)90deg 180deg,var(--blue)180deg 270deg,var(--red)270deg 360deg)}
+  .center-diamond{position:relative;z-index:2;width:44%;height:44%;background:#fffe;transform:rotate(45deg);border-radius:4px;box-shadow:0 2px 8px #0004;display:flex;align-items:center;justify-content:center}
+  .center-diamond span{transform:rotate(-45deg);font-size:15px}
+  .path-red{background:var(--red)!important}.path-green{background:var(--green)!important}.path-yellow{background:var(--yellow)!important}.path-blue{background:var(--blue)!important}
+  .safe::after{content:"★";color:#999;font-size:13px;position:absolute;z-index:1}
+  .pawn{width:68%;height:68%;display:flex;align-items:center;justify-content:center;z-index:10;transition:transform .2s ease;position:relative;filter:drop-shadow(0 2px 2px #0008)}
+  .pawn svg{width:100%;height:100%;overflow:visible}.pawn.red svg{fill:#c0392b;stroke:#ff7675}.pawn.green svg{fill:#1e8449;stroke:#55efc4}.pawn.yellow svg{fill:#d68910;stroke:#ffeaa7}.pawn.blue svg{fill:#1f618d;stroke:#74b9ff}
+  .pawn.movable{animation:pulse .75s infinite alternate;cursor:pointer;z-index:20}@keyframes pulse{from{transform:scale(1) translateY(0);filter:drop-shadow(0 0 3px gold)}to{transform:scale(1.28) translateY(-3px);filter:drop-shadow(0 0 8px gold)}}
+  .cell .pawn:nth-child(2){transform:scale(.58) translate(-28%,-28%)}.cell .pawn:nth-child(3){transform:scale(.58) translate(28%,28%)}.cell .pawn:nth-child(4){transform:scale(.58) translate(-28%,28%)}
+  .controls{width:100%;max-width:410px;background:var(--panel);padding:8px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 -4px 15px #0005}
+  .dice-group{display:flex;gap:8px;align-items:center}.dice-group.disabled{opacity:.45;pointer-events:none}.dice.selected-die{border-color:#f1c40f!important;transform:translateY(-4px);box-shadow:0 0 12px #f1c40f!important}.dice.used-die{opacity:.3;pointer-events:none}.dice.rolling{animation:shake .35s infinite}
+  .center-dice-overlay{position:absolute;inset:6px;display:none;align-items:center;justify-content:center;gap:28px;z-index:50;border-radius:10px;background:#0f172a73;backdrop-filter:blur(2px);perspective:700px}
+  .center-dice-overlay.show{display:flex}.cube-scene{width:64px;height:64px;perspective:600px}.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.8,.3,1.1)}
+  .cube.spinning{animation:spin3D .45s linear infinite}@keyframes spin3D{0%{transform:rotateX(0) rotateY(0) rotateZ(0) scale(1.15)}50%{transform:rotateX(180deg) rotateY(220deg) rotateZ(90deg) scale(1.25)}100%{transform:rotateX(360deg) rotateY(360deg) rotateZ(180deg) scale(1.15)}}
+  .cube-face{position:absolute;width:64px;height:64px;background:radial-gradient(circle at30%30%,#fff,#e2e8f0);border:2px solid #cbd5e1;border-radius:12px;box-shadow:inset0 0 10px #0002;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:8px;gap:2px}
+  .dot{width:11px;height:11px;background:#1e293b;border-radius:50%;align-self:center;justify-self:center;box-shadow:inset0 1px2px #0009}.dot.red-dot{background:#dc2626;width:13px;height:13px}
+  .face-1{transform:rotateY(0) translateZ(32px)}.face-6{transform:rotateY(180deg) translateZ(32px)}.face-2{transform:rotateY(90deg) translateZ(32px)}.face-5{transform:rotateY(-90deg) translateZ(32px)}.face-3{transform:rotateX(90deg) translateZ(32px)}.face-4{transform:rotateX(-90deg) translateZ(32px)}
+  .status-box{flex:1;padding-left:10px}.status-text{font-size:13px;font-weight:bold}.sub-text{font-size:11px;color:#aaa;margin-top:2px}
+  .dice{width:52px;height:52px;background:linear-gradient(145deg,#fff,#e6e6e6);border-radius:12px;box-shadow:0 5px 10px #0006;display:flex;align-items:center;justify-content:center;font-size:32px;color:#111;cursor:pointer}
+  .dice:active{transform:scale(.92)}.dice.rolling{animation:shake .35s infinite}.dice.disabled{opacity:.45;pointer-events:none}@keyframes shake{0%{transform:rotate(0) scale(1.1)}25%{transform:rotate(18deg) scale(1.1)}50%{transform:rotate(-18deg) scale(1.1)}75%{transform:rotate(12deg) scale(1.1)}100%{transform:rotate(0) scale(1)}}
+  .lobby{width:min(92vw,410px);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.lobby button{min-height:44px;border:0;border-radius:12px;background:#4f46e5;color:#fff;font-weight:700}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="top-header">
+    <button class="header-btn" onclick="showRanking()">🏆 الترتيب</button>
+    <div class="coins-pill">🪙 <span id="user-coins">0</span></div>
+    <button class="header-btn" onclick="minimizeGame()">⌄ تصغير</button>
+  </div>
+  <div class="players-row">
+    <div class="player-card red active" id="card-red"><div class="player-left"><div class="avatar">🔴</div><div class="player-info"><span class="player-name" id="name-red">أنت (الأحمر)</span><span class="player-score" id="score-red">بالمنزل: 0 / 4</span></div></div><div class="mini-dice" id="last-dice-red">-</div></div>
+    <div class="player-card green" id="card-green"><div class="player-left"><div class="avatar">🟢</div><div class="player-info"><span class="player-name" id="name-green">لاعب 2 (الأخضر)</span><span class="player-score" id="score-green">بالمنزل: 0 / 4</span></div></div><div class="mini-dice" id="last-dice-green">-</div></div>
+  </div>
+  <div class="board-container">
+    <div class="board" id="board"></div>
+    <div class="center-dice-overlay" id="center-dice-overlay">
+      <div class="cube-scene"><div class="cube" id="cube1"></div></div>
+      <div class="cube-scene"><div class="cube" id="cube2"></div></div>
+    </div>
+  </div>
+  <div class="players-row">
+    <div class="player-card blue" id="card-blue"><div class="player-left"><div class="avatar">🔵</div><div class="player-info"><span class="player-name" id="name-blue">لاعب 4 (الأزرق)</span><span class="player-score" id="score-blue">بالمنزل: 0 / 4</span></div></div><div class="mini-dice" id="last-dice-blue">-</div></div>
+    <div class="player-card yellow" id="card-yellow"><div class="player-left"><div class="avatar">🟡</div><div class="player-info"><span class="player-name" id="name-yellow">لاعب 3 (الأصفر)</span><span class="player-score" id="score-yellow">بالمنزل: 0 / 4</span></div></div><div class="mini-dice" id="last-dice-yellow">-</div></div>
+  </div>
+  <div class="lobby" id="lobby" aria-label="اختر عدد اللاعبين">
+    <button data-count="1">1 لاعب</button>
+    <button data-count="2">2 لاعبين</button>
+    <button data-count="3">3 لاعبين</button>
+    <button data-count="4">4 لاعبين</button>
+  </div>
+  <div class="controls"><div class="status-box"><div class="status-text" id="status-text">جاهز للعب رباعياً</div><div class="sub-text" id="sub-text">ابدأ المباراة من الزر أعلاه</div></div><div class="dice-group" id="dice-group"><div class="dice disabled" id="dice1">⚀</div><div class="dice disabled" id="dice2">⚀</div></div></div>
+<script>
+'use strict';
+const params=new URLSearchParams(location.search),roomId=params.get('roomId')||'',userId=params.get('userId')||'',userName=params.get('userName')||'لاعب';
+const boardEl=document.getElementById('board'),dice1=document.getElementById('dice1'),dice2=document.getElementById('dice2'),diceGroup=document.getElementById('dice-group'),statusText=document.getElementById('status-text'),subText=document.getElementById('sub-text'),diceIcons=['⚀','⚁','⚂','⚃','⚄','⚅'];
+const turnOrder=['red','green','yellow','blue'],colorNames={red:'الأحمر',green:'الأخضر',yellow:'الأصفر',blue:'الأزرق'},startOffsets={red:0,green:13,yellow:26,blue:39};
+const mainTrack=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
+const homeStreaks={red:[[7,1],[7,2],[7,3],[7,4],[7,5]],green:[[1,7],[2,7],[3,7],[4,7],[5,7]],yellow:[[7,13],[7,12],[7,11],[7,10],[7,9]],blue:[[13,7],[12,7],[11,7],[10,7],[9,7]]};
+const safeCoords=new Set(['6,1','8,2','1,8','2,6','8,13','6,12','13,6','12,8']);
+let db,authUid='',hostUid='',ref,game={},endedMatch='',resolving=false,aiTimer=null;
+let activeColors=['red','green','yellow','blue'];
+const emptyPawns={red:[-1,-1,-1,-1],green:[-1,-1,-1,-1],yellow:[-1,-1,-1,-1],blue:[-1,-1,-1,-1]};
+function onGameEnd(winnerId){const payload=JSON.stringify({type:'gameEnd',winnerId:String(winnerId),roundId:String(game.matchId||'')});if(window.FlutterGameBridge?.postMessage)window.FlutterGameBridge.postMessage(payload);if(window.ReactNativeWebView?.postMessage)window.ReactNativeWebView.postMessage(payload);if(window.flutter_inappwebview?.callHandler)window.flutter_inappwebview.callHandler('onGameEnd',String(winnerId))}
+function showRanking(){
+  const names=(game.activeColors||turnOrder).map(color=>{
+    const pawns=game.pawns?.[color]?.filter(pos=>pos===56).length||0;
+    const points=game.scores?.[color]||0;
+    return `${colorNames[color]}: ${pawns}/4 · نقاط ${points}`;
+  }).join('\n');
+  subText.textContent=names.replace(/\n/g,' · ');
+}
+function minimizeGame(){
+  const minimized=document.body.classList.toggle('minimized');
+  statusText.textContent=minimized?'تم تصغير اللوحة':'دورك الآن';
+  subText.textContent=minimized?'اضغط تصغير للرجوع':'اضغط على النرد للرمي';
+  document.querySelector('.board-container').style.display=minimized?'none':'';
+  document.querySelectorAll('.players-row').forEach(row=>row.style.display=minimized?'none':'');
+  document.getElementById('lobby').style.display=minimized?'none':(game.status==='waiting'?'grid':'none');
+  if(!minimized)render();
+}
+function initBoard(){
+  boardEl.replaceChildren();
+  for(let r=0;r<15;r++)for(let c=0;c<15;c++){if((r<6&&c<6)||(r<6&&c>8)||(r>8&&c<6)||(r>8&&c>8)||(r>=6&&r<=8&&c>=6&&c<=8))continue;
+    const cell=document.createElement('div');cell.className='cell';cell.id=`cell-${r}-${c}`;cell.style.gridRow=r+1;cell.style.gridColumn=c+1;
+    if(r===7&&c>0&&c<6)cell.classList.add('path-red');if(c===7&&r>0&&r<6)cell.classList.add('path-green');if(r===7&&c>8&&c<14)cell.classList.add('path-yellow');if(c===7&&r>8&&r<14)cell.classList.add('path-blue');
+    if(r===6&&c===1)cell.classList.add('path-red');if(r===1&&c===8)cell.classList.add('path-green');if(r===8&&c===13)cell.classList.add('path-yellow');if(r===13&&c===6)cell.classList.add('path-blue');
+    if(safeCoords.has(`${r},${c}`))cell.classList.add('safe');boardEl.appendChild(cell)}
+  [['red',1,1],['green',10,1],['yellow',10,10],['blue',1,10]].forEach(([color,col,row])=>{const base=document.createElement('div');base.className=`base ${color}`;base.style.gridColumn=`${col}/span 6`;base.style.gridRow=`${row}/span 6`;for(let i=0;i<4;i++){const slot=document.createElement('div');slot.className='base-slot';slot.dataset.baseColor=color;slot.dataset.slot=i;base.appendChild(slot)}boardEl.appendChild(base)});
+  const center=document.createElement('div');center.className='center-home';center.innerHTML='<div class="center-diamond"><span>♞</span></div>';boardEl.appendChild(center);
+}
+function clonePawns(){return JSON.parse(JSON.stringify(game.pawns||emptyPawns))}
+function knightSvg(){
+  return `<svg viewBox="0 0 64 64" aria-hidden="true" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 50h30l-3-7H21z" fill="#fff" opacity=".9"/>
+    <path d="M23 43c1-8 2-14 9-19l-5-8 9 3 8-6 4 17c2 5 1 9-2 13z"/>
+    <path d="M31 23l-7 7M38 17l-3 8M26 31l-8 2" fill="none" stroke="#fff" stroke-width="2"/>
+    <circle cx="42" cy="22" r="2" fill="#fff" stroke="none"/>
+  </svg>`;
+}
+function diceDots(value){
+  const positions={
+    1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]
+  };
+  let html='';
+  for(let i=1;i<=9;i++)html+=positions[value].includes(i)?`<i class="dot ${value===1?'red-dot':''}"></i>`:'<i></i>';
+  return html;
+}
+function buildCube(cube,value){
+  cube.className='cube';
+  cube.innerHTML=[1,6,2,5,3,4].map(face=>`<div class="cube-face face-${face}" data-face="${face}">${diceDots(face===1?value:face===6?7-value:((face+value-2)%6)+1)}</div>`).join('');
+  cube.style.transform=`rotateX(${-((value%2)*90)}deg) rotateY(${value===1?0:value===6?180:(value===2?90:value===5?-90:value===3?90:-90)}deg)`;
+}
+function showDiceOverlay(value1,value2){
+  const overlay=document.getElementById('center-dice-overlay'),cube1=document.getElementById('cube1'),cube2=document.getElementById('cube2');
+  if(!overlay||!cube1||!cube2)return;
+  cube1.innerHTML='';cube2.innerHTML='';
+  overlay.classList.add('show');cube1.classList.add('spinning');cube2.classList.add('spinning');
+  setTimeout(()=>{
+    cube1.classList.remove('spinning');cube2.classList.remove('spinning');
+    buildCube(cube1,value1);buildCube(cube2,value2);
+    setTimeout(()=>overlay.classList.remove('show'),900);
+  },650);
+}
+function syncPawns(){
+  document.querySelectorAll('.pawn').forEach(el=>el.remove());const pawns=game.pawns||emptyPawns;
+  activeColors=(game.activeColors||['red','green','yellow','blue']);
+  turnOrder.forEach(color=>{
+    if(!activeColors.includes(color))return;
+    const base=document.querySelector(`.base.${color}`);
+    const card=document.getElementById(`card-${color}`);
+    if(base)base.style.display=activeColors.includes(color)?'grid':'none';
+    if(card)card.style.display=activeColors.includes(color)?'flex':'none';
+  });
+  turnOrder.forEach(color=>{
+    if(!activeColors.includes(color))return;
+    (pawns[color]||[-1,-1,-1,-1]).forEach((pos,index)=>{
+      let host=null;
+      if(pos<0){host=document.querySelector(`.base.${color} .base-slot:nth-child(${index+1})`)}
+      else if(pos<=50){const coord=mainTrack[(startOffsets[color]+pos)%52];host=document.getElementById(`cell-${coord[0]}-${coord[1]}`)}
+      else if(pos<=55){const coord=homeStreaks[color][pos-51];if(coord)host=document.getElementById(`cell-${coord[0]}-${coord[1]}`)}
+      if(!host)return;
+      const pawn=document.createElement('button');pawn.className=`pawn ${color}`;pawn.dataset.color=color;pawn.dataset.index=index;pawn.setAttribute('aria-label',`${colorNames[color]} حجر ${index+1}`);
+      pawn.innerHTML=knightSvg();
+      if(game.status==='playing'&&game.turn===color&&isMyTurn(color)&&canMove(color,index,pos))pawn.classList.add('movable');
+      pawn.onclick=()=>submitMove(color,index);host.appendChild(pawn);
+    });
+  });
+  turnOrder.forEach(color=>{
+    if(!activeColors.includes(color))return;
+    const count=(pawns[color]||[]).filter(pos=>pos===56).length;document.getElementById(`score-${color}`).textContent=`بالمنزل: ${count} / 4`;document.getElementById(`card-${color}`).classList.toggle('active',game.turn===color);
+  });
+}
+function canMove(color,index,pos){
+  if(game.status!=='playing'||game.turn!==color||!game.dice)return false;if(pos<0)return game.dice===6;if(pos>=56)return false;return pos+game.dice<=56;
+}
+function seatFor(color){
+  const seat=game.seats?.[color]||{uid:hostUid,ai:true};
+  if(seat.uid&&game.players?.[seat.uid]?.online===false)return {uid:seat.uid,ai:true};
+  return seat;
+}
+function isMyTurn(color){const seat=seatFor(color);return !seat.ai&&seat.uid===authUid}
+function isAITurn(color){return seatFor(color).ai===true}
+function render(){
+  initBoard();syncPawns();
+  if(!game.status||game.status==='waiting'){
+    statusText.textContent='اختر عدد اللاعبين';subText.textContent='1 إلى 4 لاعبين — المقاعد الأخرى ذكاء اصطناعي';
+    diceGroup.className='dice-group disabled';dice1.className='dice disabled';dice2.className='dice disabled';
+  }else if(game.status==='playing'){
+    const turn=game.turn||'red';
+    statusText.textContent=isMyTurn(turn)?`دورك الآن (${colorNames[turn]})!`:`دور ${colorNames[turn]} الآن`;
+    subText.textContent=game.dice?`النرد: ${game.dice}`:(isAITurn(turn)?'الذكاء الاصطناعي يفكر...':'اضغط على النرد للرمي');
+    dice1.textContent=diceIcons[(game.dice||game.diceValues?.[0]||1)-1];dice2.textContent=diceIcons[(game.diceValues?.[1]||game.dice||1)-1];
+    const enabled=isMyTurn(turn)&&!game.dice&&game.status==='playing';
+    diceGroup.className=enabled?'dice-group':'dice-group disabled';dice1.className=enabled?'dice':'dice disabled';dice2.className=enabled?'dice':'dice disabled';dice1.onclick=enabled?handleDiceClick:null;dice2.onclick=enabled?handleDiceClick:null;
+    if(isAITurn(turn))scheduleAI();else clearTimeout(aiTimer);
+  }else if(game.status==='result'){
+    const matchWinner=game.matchWinner||game.winnerId;
+    statusText.textContent=`فاز ${colorNames[matchWinner]||matchWinner||'لاعب'} بالبطولة!`;
+    subText.textContent='دخلت جميع أحجار الفائز إلى المنتصف';
+    diceGroup.className='dice-group disabled';
+    document.getElementById('lobby').style.display='grid';
+    if(endedMatch!==game.matchId){endedMatch=game.matchId;onGameEnd(game.winnerId)}
+  }
+}
+async function startGame(playerCount){
+  if(authUid!==hostUid)return;
+  playerCount=Math.max(1,Math.min(4,Number(playerCount)||1));
+  const activeColorsForGame=['red','green','yellow','blue'];
+  const onlinePlayers=Object.entries(game.players||{}).filter(([,p])=>p.online!==false).slice(0,playerCount);
+  const humanColors=['red','green','yellow','blue'].slice(0,playerCount);
+  const seats=Object.fromEntries(activeColorsForGame.map((color,index)=>{
+    const playerIndex=humanColors.indexOf(color);
+    const player=playerIndex>=0?onlinePlayers[playerIndex]:null;
+    return [color,{uid:player?.[0]||null,ai:!player}];
+  }));
+  const scores=Object.fromEntries(activeColorsForGame.map(color=>[color,0]));
+  const matchId=`${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+  await ref.update({status:'playing',matchId,turn:activeColorsForGame[0],dice:0,diceValues:[null,null],playerCount,activeColors:activeColorsForGame,seats,scores,pawns:JSON.parse(JSON.stringify(emptyPawns)),winnerId:null,matchWinner:null});
+  document.getElementById('lobby').style.display='none';
+}
+async function handleDiceClick(){
+  if(game.status!=='playing'||!isMyTurn(game.turn)||game.dice)return;
+  dice1.className='dice rolling';dice2.className='dice rolling';
+  const value1=Math.floor(Math.random()*6)+1,value2=Math.floor(Math.random()*6)+1;
+  const value=value1,turn=game.turn;
+  showDiceOverlay(value1,value2);
+  if(hostUid===authUid){
+    setTimeout(async()=>{
+    await ref.update({dice:value,diceValues:[value1,value2]});
+    const mini=document.getElementById(`last-dice-${turn}`);if(mini)mini.textContent=`${value1} · ${value2}`;
+    setTimeout(async()=>{
+      if(game.turn===turn&&game.dice===value&&!validChoices(turn).length){
+        await advanceTurn(value===6);
+      }
+    },700);
+    },300);
+  }else{
+    await db.ref(`ludoMoves/${roomId}/${game.matchId}/${authUid}`).set({type:'roll',turn,color:turn,at:firebase.database.ServerValue.TIMESTAMP});
+  }
+}
+async function submitMove(color,index){
+  if(game.status!=='playing'||game.turn!==color||!isMyTurn(color)||!game.dice)return;
+  if(hostUid===authUid)await applyMove(color,index);
+  else await db.ref(`ludoMoves/${roomId}/${game.matchId}/${authUid}`).set({type:'move',color,index,dice:game.dice,at:firebase.database.ServerValue.TIMESTAMP});
+}
+function scheduleAI(){
+  if(hostUid!==authUid||game.status!=='playing'||game.turn==='red'||resolving)return;
+  clearTimeout(aiTimer);aiTimer=setTimeout(aiPlay,650);
+}
+async function aiPlay(){
+  if(hostUid!==authUid||game.status!=='playing'||game.turn==='red'||resolving)return;
+  resolving=true;
+  try{
+    if(!game.dice){const value=Math.floor(Math.random()*6)+1,value2=Math.floor(Math.random()*6)+1;showDiceOverlay(value,value2);await ref.update({dice:value,diceValues:[value,value2]});const mini=document.getElementById(`last-dice-${game.turn}`);if(mini)mini.textContent=`${value} · ${value2}`;await new Promise(r=>setTimeout(r,650))}
+    const color=game.turn,choices=validChoices(color);
+    if(!choices.length){await advanceTurn(game.dice===6)}
+    else{
+      const finish=choices.find(x=>x.pos>=0&&x.pos+game.dice===56),enter=choices.find(x=>x.pos<0&&game.dice===6),choice=finish||enter||choices[0];
+      await applyMove(color,choice.index);
+    }
+  }finally{resolving=false}
+}
+function validChoices(color){const positions=(game.pawns||emptyPawns)[color]||[-1,-1,-1,-1];return positions.map((pos,index)=>({pos,index})).filter(({pos})=>pos<0?game.dice===6:(pos<56&&pos+game.dice<=56))}
+async function applyMove(color,index){
+  if(!turnOrder.includes(color)||index<0||index>3)return;
+  const pawns=clonePawns(),pos=pawns[color][index];
+  if(pos<0){if(game.dice!==6)return advanceTurn(false);pawns[color][index]=0}
+  else{if(pos+game.dice>56)return advanceTurn(false);pawns[color][index]=pos+game.dice}
+  const newPos=pawns[color][index];let captured=false;
+  if(newPos>=0&&newPos<=50){const absolute=(startOffsets[color]+newPos)%52;turnOrder.forEach(enemy=>{if(enemy===color)return;(pawns[enemy]||[]).forEach((enemyPos,i)=>{if(enemyPos>=0&&enemyPos<=50&&(startOffsets[enemy]+enemyPos)%52===absolute&&!safeCoords.has(mainTrack[absolute].join(','))){pawns[enemy][i]=-1;captured=true}})})}
+  if(pawns[color].every(pos=>pos===56)){await finishMatch(color,pawns);return}
+  if(captured||game.dice===6)await ref.update({pawns,dice:0,turn:color});else await advanceTurn(false,pawns);
+}
+async function advanceTurn(extra=false,pawns=null){
+  if(hostUid!==authUid)return;
+  const active=game.activeColors||['red','green','yellow','blue'];
+  let next=extra?game.turn:active[(active.indexOf(game.turn)+1)%active.length];
+  await ref.update({turn:next,dice:0,...(pawns?{pawns}:{})});
+}
+async function finishMatch(winner,pawns){
+  if(hostUid!==authUid)return;
+  const scores={...(game.scores||{})};
+  scores[winner]=(Number(scores[winner]||0)+1);
+  await ref.update({status:'result',winnerId:winner,matchWinner:winner,pawns,dice:0,diceValues:[null,null],scores,roundWinner:winner});
+}
+async function connect(){
+  if(!roomId||!userId){statusText.textContent='بيانات الغرفة واللاعب غير متاحة';return}
+  let config;try{config=JSON.parse(params.get('firebaseConfig')||'{}')}catch(_){statusText.textContent='إعداد Firebase غير صالح';return}
+  if(!config.apiKey||!config.databaseURL||!window.firebase){statusText.textContent='تعذر تحميل Firebase';return}
+  try{
+    firebase.initializeApp(config);await firebase.auth().signInAnonymously();authUid=firebase.auth().currentUser.uid;db=firebase.database();ref=db.ref(`ludoGames/${roomId}`);
+    const hostSnap=await ref.child('hostUid').once('value');if(hostSnap.exists())hostUid=hostSnap.val();else{const tx=await ref.child('hostUid').transaction(v=>v||authUid);hostUid=tx.snapshot.val()}
+    if(!hostUid)throw new Error('تعذر تهيئة مالك اللعبة');
+    if(hostUid===authUid){const snap=await ref.once('value');if(!snap.child('status').exists())await ref.update({status:'waiting',turn:'red',dice:0,diceValues:[null,null],activeColors:['red','green','yellow','blue'],pawns:JSON.parse(JSON.stringify(emptyPawns))})}
+    const playerRef=ref.child(`players/${authUid}`);await playerRef.set({name:userName,avatar:params.get('avatar')||'',online:true});await playerRef.onDisconnect().update({online:false});
+    document.getElementById('name-red').textContent=`${userName} (الأحمر)`;
+    document.querySelectorAll('#lobby button[data-count]').forEach(button=>{
+      button.onclick=()=>startGame(Number(button.dataset.count));
+    });
+    ref.on('value',snapshot=>{game=snapshot.val()||{};hostUid=game.hostUid||hostUid;if(game.status!=='waiting'&&game.status!=='result')document.getElementById('lobby').style.display='none';render()},error=>{statusText.textContent=`تعذر مزامنة اللودو: ${error.message}`});
+    if(hostUid===authUid){
+      db.ref(`ludoMoves/${roomId}`).on('child_changed',snapshot=>{},error=>{statusText.textContent=`تعذر مراقبة حركة اللودو: ${error.message}`});
+      db.ref(`ludoMoves/${roomId}`).on('value',snapshot=>{
+        if(!snapshot||resolving||game.status!=='playing')return;
+        const matches=snapshot.val()||{};
+        const matchMoves=matches[game.matchId]||{};
+        const first=Object.entries(matchMoves)[0];
+        if(!first)return;
+        resolving=true;
+        (async()=>{
+          try{
+            const action=first[1];
+            if(action.type==='roll'){
+              const turn=game.turn;
+              if(!game.dice){
+                const value1=Math.floor(Math.random()*6)+1,value2=Math.floor(Math.random()*6)+1;
+                showDiceOverlay(value1,value2);
+                await ref.update({dice:value1,diceValues:[value1,value2]});
+                await db.ref(`ludoMoves/${roomId}/${game.matchId}`).remove();
+              }
+            }else if(action.type==='move'){
+              await applyMove(action.color,action.index);
+              await db.ref(`ludoMoves/${roomId}/${game.matchId}`).remove();
+            }
+          }finally{setTimeout(()=>resolving=false,180)}
+        })();
+      },error=>{statusText.textContent=`تعذر مزامنة حركات اللودو: ${error.message}`});
+    }
+  }catch(error){statusText.textContent=error.message||'تعذر الاتصال باللعبة'}
+}
+initBoard();connect();
+</script>
+</body>
+</html>

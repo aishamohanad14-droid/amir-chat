@@ -1,0 +1,31 @@
+AMIR CHAT - Phase 2.4.1 Source Baseline SHA-256
+Generated: 2026-12-05T05:13:02+03:00
+Git: unavailable (git status: not a git repository)
+Scope: apps/mobile/lib/**/*.dart and apps/mobile/test/**/*.dart
+FileCount=25
+
+9e82b7eab3dbb6c0e4f57a8f648b70648c14292c884365b50d798754924b57f1  apps/mobile/lib/core/config/app_config.dart
+3ced6da45f5377d5991c91df6b455d4ba021e484f0311bdb8cbeee412ad346e5  apps/mobile/lib/core/data/dio_client.dart
+01007a09cbf430791a0c734c6e585c22f645ce99af45ac4d6601894341e59f84  apps/mobile/lib/core/localization/app_strings.dart
+72212a714030d60703b8e473e2c8c9f1d88726035abbd828b4201fc02af97014  apps/mobile/lib/core/router/app_router.dart
+c2200bbda675516555d226b64b33f15a9e7f503f6425436bdb83e1ca7193bac1  apps/mobile/lib/core/state/app_locale_controller.dart
+250402fb5b6cabc59babec774e1ca9fad321556beb097534bcc5df5a3c8fff15  apps/mobile/lib/core/theme/app_theme.dart
+8cccf393e3c15509f59d65aa9a02649ed5265c104c8f0e25a9a919453c71a825  apps/mobile/lib/core/theme/design_tokens.dart
+1913decb6829297fdb7efae3fd96d2461e5f3af6a78f165aa1b72c1c00e949a5  apps/mobile/lib/features/discover/presentation/discover_page.dart
+9d5fecfca3aa9c04853e06fa9354f0581b6cdd86a1584ac921ba19d110f6eec7  apps/mobile/lib/features/gifts/presentation/gift_gallery_page.dart
+0a549908cd6d516fa0c40be8f87eaa673b8d5410d33bfec492821182aa9e9aec  apps/mobile/lib/features/home/data/home_repository.dart
+1629365fe8c976cd3edfece0be390bd2b3a87bf74402c4b12a440f9d93b00230  apps/mobile/lib/features/home/domain/home_state.dart
+28962e9b7189437405fe00f92ab74c321e066c7a0eec059b4a43d25c5708b39e  apps/mobile/lib/features/home/presentation/home_controller.dart
+1df294bd0bfee7a9f70f704d74f7d9e18ceeeba0c63f1cb9254f29555daab91d  apps/mobile/lib/features/home/presentation/home_page.dart
+f2a812ff60c83a23f921ac21287bd9d3de4a1e9046e571100145672a46ad6f46  apps/mobile/lib/features/moments/presentation/moments_page.dart
+7503ebc44480e22e30449807541b8613481c67102aded5bac09022bad6e850df  apps/mobile/lib/features/preview/data/local_demo_data.dart
+28273915087b558f7ceeabfdf5ebcde379dfdd210c6520fcc4a431ef4fca5d6a  apps/mobile/lib/features/profile/presentation/profile_page.dart
+e5281df1909d349014326b349d046e288a57f64e8bae15cddcf26d8663488343  apps/mobile/lib/features/rooms/presentation/room_detail_page.dart
+aaeb3f4b009689fc09017077065bb2a9d577168578417938e9471d4784bcab7f  apps/mobile/lib/features/rooms/presentation/rooms_page.dart
+4a1160e172b25056bdce98cf4cfc6fa07ded11f2b95a4312d41d21e0256a8493  apps/mobile/lib/features/settings/presentation/settings_page.dart
+d097e0e941928db239ae367dfb4dba39ee770c98fbdc4410b233d42fb104277f  apps/mobile/lib/features/wallet/presentation/wallet_page.dart
+e09acc60ee6f6072825babecc56a9c08fdc737679dfdef5574cecabbe57253be  apps/mobile/lib/main.dart
+0c58f0c3e2e8136bb9eded43bbe29b3c9e2257c047cc40c117d364008145d8df  apps/mobile/lib/shared/constants/amir_chat_constants.dart
+a6e88226f4d9701f340f7be256bf42d397c2bc4b0b6a2bbbd3629ac087a4faf6  apps/mobile/lib/shared/widgets/amir_components.dart
+af38db553047c937482c9e6b4976d301f752f9105028817bfadd9c1a2a4ed3de  apps/mobile/lib/shared/widgets/app_shell.dart
+4b81b4e2a12a58725922197e91853b7a69ca9edf63545872563734101b1d1309  apps/mobile/test/widget_test.dart

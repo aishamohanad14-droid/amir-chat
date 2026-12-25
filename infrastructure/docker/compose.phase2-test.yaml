@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine@sha256:589f3b24f30e60a2b33f79543ed51c8f897589bcde5c59f4dc0e814551eeeb0f
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: ${TEST_DATABASE_NAME:?run-specific test database name is required}
+      POSTGRES_USER: b0_bootstrap
+      POSTGRES_PASSWORD: ${B0_BOOTSTRAP_PASSWORD:?ephemeral bootstrap password is required}
+      TEST_DATABASE_NAME: ${TEST_DATABASE_NAME:?run-specific test database name is required}
+      TEST_APP_PASSWORD: ${B0_TEST_APP_PASSWORD:?ephemeral test-role password is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./test-db/init-test-role.sh:/docker-entrypoint-initdb.d/10-init-test-role.sh:ro
+    networks:
+      - test_internal
+    healthcheck:
+      test:
+        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  integration:
+    image: amir-chat-b0-integration:ci
+    environment:
+      NODE_ENV: test
+      B0_INTEGRATION_CONTAINER: "1"
+      TEST_RUN_ID: ${B0_RUN_ID:?unique run identity is required}
+      TEST_DATABASE_NAME: ${TEST_DATABASE_NAME:?run-specific test database name is required}
+      TEST_DATABASE_URL: postgresql://b0_test_app:${B0_TEST_APP_PASSWORD:?ephemeral test-role password is required}@postgres:5432/${TEST_DATABASE_NAME:?run-specific test database name is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - test_internal
+
+volumes:
+  pgdata:
+
+networks:
+  test_internal:
+    driver: bridge
+    internal: true

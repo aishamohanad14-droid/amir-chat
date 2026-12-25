@@ -1,0 +1,19 @@
+FROM node:20.20.2-bookworm-slim
+LABEL org.amir-chat.b0.integration="approved"
+
+WORKDIR /workspace
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes openssl \
+    && rm -rf /var/lib/apt/lists/*
+RUN corepack enable
+COPY . .
+RUN NODE_ENV=development DATABASE_URL=postgresql://127.0.0.1:1/build_only \
+    pnpm install --filter api... --frozen-lockfile
+RUN NODE_ENV=development DATABASE_URL=postgresql://127.0.0.1:1/build_only \
+    pnpm --filter api exec prisma generate
+
+WORKDIR /workspace/apps/api
+ENV NODE_ENV=test
+ENV B0_INTEGRATION_CONTAINER=1
+
+CMD ["node", "scripts/run-isolated-tests.mjs"]

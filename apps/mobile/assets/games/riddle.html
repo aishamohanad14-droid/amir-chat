@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>تحدي اللغز الصوتي</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0f172a; }
+    main { max-width: 520px; margin: 0 auto; padding: 12px; }
+    .card { padding: 16px; border: 1px solid #334155; border-radius: 16px; background: #1e293b; }
+    h1 { margin: 0; color: #38bdf8; font-size: 22px; }
+    h2 { margin: 14px 0 8px; font-size: 18px; }
+    .muted { color: #94a3b8; font-size: 13px; }
+    .status { padding: 9px 11px; margin: 12px 0; border-radius: 10px; background: #334155; }
+    .error { color: #fecaca; background: #7f1d1d; }
+    .question { display: grid; min-height: 86px; place-items: center; padding: 14px; margin: 12px 0; border-radius: 12px; background: #334155; font-size: 19px; font-weight: 700; line-height: 1.5; }
+    .players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 0; list-style: none; }
+    .player { display: flex; justify-content: space-between; gap: 6px; padding: 9px; border-bottom: 1px solid #334155; }
+    .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { flex: 0 0 auto; color: #facc15; font-weight: 700; }
+    button { width: 100%; min-height: 45px; margin: 5px 0; padding: 10px 12px; border: 0; border-radius: 11px; background: #3b82f6; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .48; cursor: default; }
+    .buzzer { min-height: 58px; border-radius: 28px; background: #ef4444; font-size: 20px; box-shadow: 0 0 14px #ef444455; }
+    .option { text-align: right; background: #475569; }
+    .option:hover { background: #64748b; }
+    .feedback { padding: 12px; border-radius: 10px; line-height: 1.65; background: #334155; white-space: pre-line; }
+    .good { color: #86efac; }
+    .bad { color: #fca5a5; }
+    @media (max-width: 360px) {
+      main { padding: 8px; }
+      .card { padding: 12px; }
+      .players { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>🎙️ تحدي اللغز الصوتي</h1>
+      <div id="room-header" class="muted">جارٍ الاتصال بالغرفة...</div>
+      <div id="status" class="status" role="status" aria-live="polite">جارٍ الاتصال...</div>
+      <div id="game-area"></div>
+      <section class="card" style="margin-top:12px;padding:12px;background:#0f172a">
+        <strong style="color:#38bdf8">🏆 لوحة الصدارة</strong>
+        <ol id="scores-list" class="players"></ol>
+      </section>
+    </section>
+  </main>
+  <script>
+    'use strict';
+
+    const params = new URLSearchParams(window.location.search);
+    const roomId = params.get('roomId') || '';
+    const userId = params.get('userId') || '';
+    const userName = params.get('userName') || 'متسابق';
+    const avatar = params.get('avatar') || '';
+    const statusEl = document.getElementById('status');
+    const gameArea = document.getElementById('game-area');
+    const scoresList = document.getElementById('scores-list');
+    const sampleRiddles = [
+      { q: 'ما هو الشيء الذي يمشي بلا رجلين ويبكي بلا عينين؟', options: ['السحاب', 'النهر', 'الرياح', 'الظل'], answer: 0 },
+      { q: 'ما هو الشيء الذي كلما أخذت منه كبر؟', options: ['العمر', 'الحفرة', 'الدين', 'الظلام'], answer: 1 },
+      { q: 'له أسنان ولا يعض، فما هو؟', options: ['المنشار', 'المشط', 'المفتاح', 'الفرشاة'], answer: 1 },
+      { q: 'ما هو الشيء الذي يتكلم جميع لغات العالم؟', options: ['الراديو', 'صدى الصوت', 'الكتاب', 'الهاتف'], answer: 1 },
+      { q: 'أخت خالك وليست خالتك، فمن تكون؟', options: ['جدتك', 'أمك', 'عمتك', 'أختك'], answer: 1 },
+      { q: 'ما هو الشيء الذي يكتب ولا يقرأ؟', options: ['القلم', 'السبورة', 'الحاسوب', 'الورقة'], answer: 0 },
+      { q: 'يدخل الماء ولا يبتل، فما هو؟', options: ['السمك', 'الضوء', 'الهواء', 'الزيت'], answer: 1 },
+      { q: 'ما هو البيت الذي ليس فيه أبواب ولا نوافذ؟', options: ['بيت الشعر', 'بيت العنكبوت', 'القبر', 'الخيمة'], answer: 0 }
+    ];
+    const capitalQuestions = [
+      ['ما عاصمة الأردن؟', 'عمّان'], ['ما عاصمة مصر؟', 'القاهرة'],
+      ['ما عاصمة السعودية؟', 'الرياض'], ['ما عاصمة الإمارات؟', 'أبوظبي'],
+      ['ما عاصمة الكويت؟', 'مدينة الكويت'], ['ما عاصمة قطر؟', 'الدوحة'],
+      ['ما عاصمة البحرين؟', 'المنامة'], ['ما عاصمة عُمان؟', 'مسقط'],
+      ['ما عاصمة العراق؟', 'بغداد'], ['ما عاصمة سوريا؟', 'دمشق'],
+      ['ما عاصمة لبنان؟', 'بيروت'], ['ما عاصمة المغرب؟', 'الرباط'],
+      ['ما عاصمة تونس؟', 'تونس'], ['ما عاصمة الجزائر؟', 'الجزائر'],
+      ['ما عاصمة ليبيا؟', 'طرابلس'], ['ما عاصمة السودان؟', 'الخرطوم'],
+      ['ما عاصمة فرنسا؟', 'باريس'], ['ما عاصمة إيطاليا؟', 'روما'],
+      ['ما عاصمة اليابان؟', 'طوكيو'], ['ما عاصمة الصين؟', 'بكين'],
+      ['ما عاصمة الهند؟', 'نيودلهي'], ['ما عاصمة كندا؟', 'أوتاوا'],
+      ['ما عاصمة أستراليا؟', 'كانبرا'], ['ما عاصمة البرازيل؟', 'برازيليا'],
+      ['ما عاصمة إسبانيا؟', 'مدريد'], ['ما عاصمة ألمانيا؟', 'برلين'],
+      ['ما عاصمة تركيا؟', 'أنقرة'], ['ما عاصمة روسيا؟', 'موسكو'],
+      ['ما عاصمة المملكة المتحدة؟', 'لندن'], ['ما عاصمة الولايات المتحدة؟', 'واشنطن'],
+      ['ما عاصمة اليونان؟', 'أثينا'], ['ما عاصمة النرويج؟', 'أوسلو']
+    ];
+    const scienceQuestions = [
+      ['ما الكوكب المعروف بالكوكب الأحمر؟', 'المريخ'],
+      ['ما أكبر كواكب المجموعة الشمسية؟', 'المشتري'],
+      ['ما أقرب نجم إلى الأرض؟', 'الشمس'],
+      ['ما الغاز الذي يحتاجه الإنسان للتنفس؟', 'الأكسجين'],
+      ['ما الصيغة الكيميائية للماء؟', 'H2O'],
+      ['ما أطول عظمة في جسم الإنسان؟', 'عظم الفخذ'],
+      ['ما العملية التي تصنع بها النباتات غذاءها؟', 'البناء الضوئي'],
+      ['ما العضو الذي يضخ الدم في الجسم؟', 'القلب'],
+      ['ما القمر الطبيعي للأرض؟', 'القمر'],
+      ['ما درجة تجمد الماء المئوية؟', 'صفر درجة'],
+      ['ما درجة غليان الماء عند مستوى سطح البحر؟', '100 درجة'],
+      ['ما أكبر محيط على الأرض؟', 'المحيط الهادئ'],
+      ['ما الغاز الذي تمتصه النباتات من الهواء؟', 'ثاني أكسيد الكربون'],
+      ['ما المادة التي تجذب الحديد؟', 'المغناطيس'],
+      ['ما وحدة قياس شدة التيار الكهربائي؟', 'الأمبير'],
+      ['ما أكبر عضو في جسم الإنسان؟', 'الجلد'],
+      ['ما أصلب مادة طبيعية معروفة؟', 'الألماس'],
+      ['أي فيتامين ينتجه الجسم عند التعرض للشمس؟', 'فيتامين د'],
+      ['ما أكبر حيوان يعيش في وقتنا الحالي؟', 'الحوت الأزرق'],
+      ['كم عدد أرجل الحشرة؟', 'ستة'],
+      ['ما الحيوان الملقب بسفينة الصحراء؟', 'الجمل'],
+      ['ما أكبر الطيور الحية حجماً؟', 'النعامة'],
+      ['كم عدد حالات المادة الشائعة؟', 'ثلاث'],
+      ['أي كوكب تشتهر حلقاته؟', 'زحل'],
+      ['ما المدة التقريبية لدوران الأرض حول الشمس؟', 'سنة واحدة'],
+      ['كم تستغرق الأرض تقريباً لتدور حول نفسها؟', '24 ساعة'],
+      ['كم عدد كواكب المجموعة الشمسية؟', 'ثمانية'],
+      ['ما الرمز الكيميائي للذهب؟', 'Au'],
+      ['ما الصيغة الكيميائية لملح الطعام؟', 'NaCl'],
+      ['ما البروتين الذي يعطي الدم لونه الأحمر؟', 'الهيموغلوبين'],
+      ['ما وحدة قياس القوة؟', 'النيوتن'],
+      ['ما وحدة قياس الطول الأساسية؟', 'المتر']
+    ];
+
+    function shuffled(values) {
+      const result = values.slice();
+      for (let index = result.length - 1; index > 0; index--) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [result[index], result[other]] = [result[other], result[index]];
+      }
+      return result;
+    }
+
+    function buildChoiceQuestions(rows) {
+      const answerPool = [...new Set(rows.map(([, answer]) => answer))];
+      return rows.map(([q, answer]) => {
+        const distractors = shuffled(answerPool.filter(option => option !== answer)).slice(0, 3);
+        const options = shuffled([answer, ...distractors]);
+        return { q, options, answer: options.indexOf(answer) };
+      });
+    }
+
+    function buildArithmeticQuestions() {
+      const questions = [];
+      const addQuestion = (q, answer) => {
+        const choices = [...new Set([
+          answer,
+          answer + 1,
+          answer + 3,
+          Math.max(0, answer - 2)
+        ])];
+        while (choices.length < 4) choices.push(answer + choices.length + 5);
+        const options = shuffled(choices.slice(0, 4).map(String));
+        questions.push({ q, options, answer: options.indexOf(String(answer)) });
+      };
+
+      for (let left = 10; left < 18; left++) {
+        for (let right = 1; right <= 4; right++) {
+          addQuestion(`ما ناتج ${left} + ${right}؟`, left + right);
+        }
+      }
+      for (let left = 20; left < 28; left++) {
+        for (let right = 1; right <= 4; right++) {
+          addQuestion(`ما ناتج ${left} - ${right}؟`, left - right);
+        }
+      }
+      for (let left = 2; left < 10; left++) {
+        for (let right = 2; right <= 5; right++) {
+          addQuestion(`ما ناتج ${left} × ${right}؟`, left * right);
+        }
+      }
+      for (let divisor = 2; divisor < 10; divisor++) {
+        for (let answer = 2; answer <= 5; answer++) {
+          addQuestion(`ما ناتج ${divisor * answer} ÷ ${divisor}؟`, answer);
+        }
+      }
+      return questions;
+    }
+
+    const riddles = [
+      ...sampleRiddles,
+      ...buildChoiceQuestions(capitalQuestions),
+      ...buildChoiceQuestions(scienceQuestions),
+      ...buildArithmeticQuestions()
+    ];
+    if (riddles.length !== 200 || riddles.some(item =>
+      item.options.length !== 4 || item.answer < 0 || item.answer >= item.options.length
+    )) {
+      throw new Error('بنك الأسئلة غير مكتمل أو يحتوي خيارات غير صالحة.');
+    }
+
+    let db;
+    let authUid = '';
+    let gameRef;
+    let playerRef;
+    let gameData = {};
+    let buzzers = {};
+    let subscribedRound = '';
+    let buzzRef;
+    let attemptsRef;
+    let claimingTurn = false;
+    let processing = new Set();
+    let fatalError = '';
+    let answerTimer;
+    let timerKey = '';
+    let endedRound = '';
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    function setStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.className = isError ? 'status error' : 'status';
+    }
+
+    function onGameEnd(winnerId, roundId) {
+      const message = JSON.stringify({
+        type: 'gameEnd',
+        winnerId: String(winnerId),
+        roundId: String(roundId || '')
+      });
+      if (window.FlutterGameBridge && window.FlutterGameBridge.postMessage) {
+        window.FlutterGameBridge.postMessage(message);
+      }
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(message);
+      }
+      if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+        window.flutter_inappwebview.callHandler('onGameEnd', String(winnerId));
+      }
+    }
+
+    function setFatalError(message) {
+      fatalError = message;
+      render();
+    }
+
+    function players() {
+      return Object.entries(gameData.players || {});
+    }
+
+    function onlinePlayers() {
+      return players().filter(([, player]) => player.online !== false);
+    }
+
+    function renderLeaderboard() {
+      const scores = gameData.scores || {};
+      const entries = players().sort((a, b) =>
+        Number(scores[b[0]] || 0) - Number(scores[a[0]] || 0)
+      );
+      scoresList.innerHTML = entries.map(([uid, player], index) => `
+        <li class="player">
+          <span class="player-name">${index === 0 && Number(scores[uid] || 0) > 0 ? '👑 ' : ''}${escapeHtml(player.name || 'متسابق')}</span>
+          <span class="badge">${Number(scores[uid] || 0)} نقطة</span>
+        </li>
+      `).join('');
+    }
+
+    function myBuzzerWasPressed() {
+      return Boolean(buzzers[authUid]);
+    }
+
+    function render() {
+      if (fatalError) {
+        setStatus(fatalError, true);
+        gameArea.replaceChildren();
+        return;
+      }
+      document.getElementById('room-header').textContent =
+        `الغرفة: ${roomId} · أهلاً ${userName}`;
+      renderLeaderboard();
+      const host = authUid && gameData.hostUid === authUid;
+      const onlineCount = onlinePlayers().length;
+
+      if (!gameData.status || gameData.status === 'waiting') {
+        setStatus(`المتواجدون: ${onlineCount} من 12`, false);
+        const names = players().map(([, player]) =>
+          `<li class="player"><span class="player-name">${escapeHtml(player.name || 'متسابق')}</span><span class="muted">${player.online === false ? 'غير متصل' : 'متصل'}</span></li>`
+        ).join('');
+        gameArea.innerHTML = `
+          <p>اقرأوا اللغز في المايكروفون، وأسرع لاعب يضغط الجرس يحصل على فرصة الإجابة.</p>
+          <ul class="players">${names}</ul>
+          ${host ? `<button id="start" ${onlineCount < 2 || onlineCount > 12 ? 'disabled' : ''}>ابدأ التحدي</button>` : '<p class="muted">بانتظار مالك الجولة لبدئها.</p>'}
+        `;
+        const start = document.getElementById('start');
+        if (start) start.onclick = startQuestion;
+        return;
+      }
+
+      const riddle = riddles[Number(gameData.riddleIndex)];
+      if (!riddle) {
+        setFatalError('تعذر العثور على اللغز الحالي.');
+        return;
+      }
+
+      if (gameData.status === 'question') {
+        const buzzButton = myBuzzerWasPressed()
+          ? '<button class="buzzer" disabled>تم تسجيل جرسك — انتظر دورك</button>'
+          : '<button id="buzzer" class="buzzer">🔔 أعرف الإجابة!</button>';
+        gameArea.innerHTML = `
+          <div class="question">${escapeHtml(riddle.q)}</div>
+          <p class="muted">أسرع لاعب يحصل على 10 ثوانٍ للإجابة.</p>
+          ${buzzButton}
+          ${host ? '<button id="skip" style="background:#475569">تخطي اللغز</button>' : ''}
+        `;
+        const buzzer = document.getElementById('buzzer');
+        const skip = document.getElementById('skip');
+        if (buzzer) buzzer.onclick = pressBuzzer;
+        if (skip) skip.onclick = nextQuestion;
+        return;
+      }
+
+      if (gameData.status === 'answering') {
+        const activePlayer = gameData.players && gameData.players[gameData.activePlayerUid];
+        const message = gameData.lastFeedback
+          ? `<p class="feedback bad">${escapeHtml(gameData.lastFeedback)}</p>`
+          : '';
+        const choices = gameData.activePlayerUid === authUid
+          ? `<p>دورك! اختر الإجابة قبل انتهاء الوقت:</p>${riddle.options.map((option, index) =>
+              `<button class="option" data-answer="${index}">${escapeHtml(option)}</button>`
+            ).join('')}`
+          : `<p class="muted">⏳ ${escapeHtml(activePlayer?.name || 'المتسابق')} يجيب الآن...</p>`;
+        const queueButton = gameData.activePlayerUid === authUid
+          ? ''
+          : myBuzzerWasPressed()
+          ? '<button class="buzzer" disabled>تم تسجيل جرسك — انتظر دورك</button>'
+          : '<button id="buzzer" class="buzzer">🔔 سجّل دورك التالي</button>';
+        gameArea.innerHTML = `
+          <div class="question">${escapeHtml(riddle.q)}</div>
+          <div id="countdown" class="status">الوقت المتبقي: 10 ثوانٍ</div>
+          ${message}${choices}${queueButton}
+        `;
+        const buzzer = document.getElementById('buzzer');
+        if (buzzer) buzzer.onclick = pressBuzzer;
+        document.querySelectorAll('button[data-answer]').forEach(button => {
+          button.onclick = () => submitAnswer(Number(button.dataset.answer));
+        });
+        updateCountdown();
+        return;
+      }
+
+      if (gameData.status === 'feedback') {
+        const correct = Boolean(gameData.isCorrect);
+        gameArea.innerHTML = `
+          <div class="question">${escapeHtml(riddle.q)}</div>
+          <div class="feedback ${correct ? 'good' : 'bad'}">${escapeHtml(gameData.feedbackMsg || '')}</div>
+          ${host ? '<button id="next">اللغز التالي</button>' : '<p class="muted">بانتظار اللغز التالي من مالك الجولة.</p>'}
+        `;
+        const next = document.getElementById('next');
+        if (next) next.onclick = nextQuestion;
+        if (gameData.roundId && endedRound !== gameData.roundId) {
+          endedRound = gameData.roundId;
+          onGameEnd(gameData.winnerId || 'draw', gameData.roundId);
+        }
+      }
+    }
+
+    function updateCountdown() {
+      const el = document.getElementById('countdown');
+      if (!el || !gameData.answerStartedAt) return;
+      const elapsed = Math.floor((Date.now() - Number(gameData.answerStartedAt)) / 1000);
+      el.textContent = `الوقت المتبقي: ${Math.max(0, 10 - elapsed)} ثوانٍ`;
+    }
+
+    async function startQuestion() {
+      try {
+        if (gameData.hostUid !== authUid) throw new Error('بدء التحدي متاح لمالك الجولة فقط.');
+        const active = onlinePlayers();
+        if (active.length < 2 || active.length > 12) throw new Error('يجب وجود 2–12 متسابقاً متصلاً.');
+        const roundId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const index = Math.floor(Math.random() * riddles.length);
+        await gameRef.update({
+          status: 'question',
+          riddleIndex: index,
+          roundId,
+          round: Number(gameData.round || 0) + 1,
+          activePlayerUid: null,
+          answerStartedAt: null,
+          lastFeedback: null,
+          feedbackMsg: null,
+          winnerId: null
+        });
+      } catch (error) {
+        setStatus(error.message || 'تعذر بدء اللغز.', true);
+      }
+    }
+
+    async function nextQuestion() {
+      if (gameData.hostUid !== authUid) return;
+      await startQuestion();
+    }
+
+    async function pressBuzzer() {
+      try {
+        if (!gameData.roundId || !['question', 'answering'].includes(gameData.status)) return;
+        const playerBuzzRef = db.ref(`riddleBuzzers/${roomId}/${gameData.roundId}/${authUid}`);
+        await playerBuzzRef.set(firebase.database.ServerValue.TIMESTAMP);
+      } catch (error) {
+        setStatus(error.message || 'تعذر تسجيل الجرس. حاول مرة أخرى.', true);
+      }
+    }
+
+    async function submitAnswer(choice) {
+      try {
+        if (gameData.status !== 'answering' || gameData.activePlayerUid !== authUid) return;
+        const answerRef = db.ref(`riddleAnswers/${roomId}/${gameData.roundId}/${authUid}`);
+        await answerRef.set({ choice });
+      } catch (error) {
+        setStatus(error.message || 'تعذر إرسال إجابتك.', true);
+      }
+    }
+
+    function subscribeRound(roundId) {
+      if (subscribedRound === roundId) return;
+      if (buzzRef) buzzRef.off();
+      if (attemptsRef) attemptsRef.off();
+      subscribedRound = roundId;
+      buzzRef = db.ref(`riddleBuzzers/${roomId}/${roundId}`);
+      attemptsRef = db.ref(`riddleAnswers/${roomId}/${roundId}`);
+      buzzRef.on('value', snapshot => {
+        buzzers = snapshot.val() || {};
+        render();
+        if (authUid === gameData.hostUid) claimNextPlayer();
+      }, showFirebaseError);
+      if (authUid === gameData.hostUid) {
+        attemptsRef.on('child_added', snapshot => {
+          evaluateAnswer(snapshot.key, snapshot.val());
+        }, showFirebaseError);
+      }
+    }
+
+    async function claimNextPlayer() {
+      if (claimingTurn || authUid !== gameData.hostUid ||
+          !['question', 'answering'].includes(gameData.status) ||
+          gameData.activePlayerUid) return;
+      claimingTurn = true;
+      try {
+        const current = await gameRef.once('value');
+        const state = current.val() || {};
+        if (!['question', 'answering'].includes(state.status) || state.activePlayerUid) return;
+        const [buzzSnapshot, attemptsSnapshot] = await Promise.all([
+          db.ref(`riddleBuzzers/${roomId}/${state.roundId}`).once('value'),
+          db.ref(`riddleAnswers/${roomId}/${state.roundId}`).once('value')
+        ]);
+        const buzzEntries = Object.entries(buzzSnapshot.val() || {})
+          .sort((a, b) => Number(a[1]) - Number(b[1]) || a[0].localeCompare(b[0]));
+        const attempts = attemptsSnapshot.val() || {};
+        const next = buzzEntries.find(([uid]) => !attempts[uid]);
+        if (next) {
+          await gameRef.update({
+            status: 'answering',
+            activePlayerUid: next[0],
+            answerStartedAt: firebase.database.ServerValue.TIMESTAMP,
+            lastFeedback: null
+          });
+        } else if (buzzEntries.length > 0) {
+          await gameRef.update({
+            status: 'feedback',
+            activePlayerUid: null,
+            isCorrect: false,
+            winnerId: 'draw',
+            feedbackMsg: `لم يتبقَّ متسابقون للإجابة.\nالإجابة الصحيحة: ${riddles[state.riddleIndex].options[riddles[state.riddleIndex].answer]}`
+          });
+        }
+      } catch (error) {
+        setStatus(error.message || 'تعذر اختيار المتسابق التالي.', true);
+      } finally {
+        claimingTurn = false;
+      }
+    }
+
+    async function evaluateAnswer(uid, attempt) {
+      const attemptKey = `${gameData.roundId}:${uid}`;
+      if (!uid || processing.has(attemptKey) || authUid !== gameData.hostUid) return;
+      processing.add(attemptKey);
+      try {
+        const snapshot = await gameRef.once('value');
+        const state = snapshot.val() || {};
+        if (state.status !== 'answering' || state.activePlayerUid !== uid) return;
+        const riddle = riddles[Number(state.riddleIndex)];
+        const correct = Number(attempt && attempt.choice) === riddle.answer;
+        if (correct) {
+          const scoreRef = gameRef.child(`scores/${uid}`);
+          await scoreRef.transaction(score => Number(score || 0) + 10);
+          const player = state.players && state.players[uid];
+          await gameRef.update({
+            status: 'feedback',
+            activePlayerUid: null,
+            isCorrect: true,
+            winnerId: player?.userId || uid,
+            winnerName: player?.name || 'متسابق',
+            feedbackMsg: `إجابة صحيحة من ${player?.name || 'متسابق'}! (+10 نقاط)\nالإجابة: ${riddle.options[riddle.answer]}`
+          });
+          return;
+        }
+        const player = state.players && state.players[uid];
+        await gameRef.update({
+          activePlayerUid: null,
+          lastFeedback: attempt && typeof attempt.choice === 'number'
+            ? `إجابة خاطئة من ${player?.name || 'متسابق'}، ينتقل الدور لمن ضغط بعده.`
+            : `انتهى الوقت على ${player?.name || 'متسابق'}، ينتقل الدور لمن ضغط بعده.`
+        });
+        await claimNextPlayer();
+      } catch (error) {
+        setStatus(error.message || 'تعذر تقييم الإجابة.', true);
+      } finally {
+        processing.delete(attemptKey);
+      }
+    }
+
+    function setupTimeout() {
+      const activeUid = gameData.activePlayerUid;
+      if (authUid !== gameData.hostUid || gameData.status !== 'answering' || !activeUid) {
+        if (answerTimer) clearTimeout(answerTimer);
+        answerTimer = null;
+        timerKey = '';
+        return;
+      }
+      const key = `${gameData.roundId}:${activeUid}:${gameData.answerStartedAt}`;
+      if (timerKey === key) return;
+      if (answerTimer) clearTimeout(answerTimer);
+      timerKey = key;
+      const elapsed = Math.max(0, Date.now() - Number(gameData.answerStartedAt || Date.now()));
+      answerTimer = setTimeout(async () => {
+        const state = (await gameRef.once('value')).val() || {};
+        if (state.status !== 'answering' || state.activePlayerUid !== activeUid) return;
+        const answerRef = db.ref(`riddleAnswers/${roomId}/${state.roundId}/${activeUid}`);
+        const existing = await answerRef.once('value');
+        if (!existing.exists()) {
+          await answerRef.transaction(current => current || { timeout: true });
+        }
+      }, Math.max(0, 10000 - elapsed));
+    }
+
+    function showFirebaseError(error) {
+      setFatalError(error && error.message
+        ? `تعذر الاتصال بـ Firebase: ${error.message}`
+        : 'تعذر الاتصال بـ Firebase.');
+    }
+
+    async function connect() {
+      if (!roomId || !userId || ['.', '#', '$', '[', ']', '/'].some(char => roomId.includes(char))) {
+        setFatalError('معرف الغرفة أو اللاعب غير صالح.');
+        return;
+      }
+      let config;
+      try {
+        config = JSON.parse(params.get('firebaseConfig') || '{}');
+      } catch (_) {
+        setFatalError('إعداد Firebase غير صالح.');
+        return;
+      }
+      if (!config.apiKey || !config.databaseURL || !config.projectId || !window.firebase) {
+        setFatalError('تعذر تهيئة Firebase. تحقق من اتصال الإنترنت وإعداد التطبيق.');
+        return;
+      }
+      try {
+        firebase.initializeApp(config);
+        await firebase.auth().signInAnonymously();
+        authUid = firebase.auth().currentUser.uid;
+        db = firebase.database();
+        gameRef = db.ref(`riddleGames/${roomId}`);
+        const hostRef = gameRef.child('hostUid');
+        let hostUid;
+        const currentHost = await hostRef.once('value');
+        if (currentHost.exists()) {
+          hostUid = currentHost.val();
+        } else {
+          try {
+            const claim = await hostRef.transaction(current => current || authUid);
+            hostUid = claim.snapshot.val();
+          } catch (claimError) {
+            const establishedHost = await hostRef.once('value');
+            if (!establishedHost.exists()) throw claimError;
+            hostUid = establishedHost.val();
+          }
+        }
+        if (!hostUid) throw new Error('لم يتمكن لاعب من تهيئة الغرفة.');
+        if (hostUid === authUid) {
+          const current = await gameRef.once('value');
+          if (!current.child('status').exists()) {
+            await gameRef.update({
+              status: 'waiting',
+              round: 0,
+              createdAt: firebase.database.ServerValue.TIMESTAMP
+            });
+          }
+        }
+        playerRef = gameRef.child(`players/${authUid}`);
+        const [existing, allPlayers] = await Promise.all([
+          playerRef.once('value'),
+          gameRef.child('players').once('value')
+        ]);
+        const activeCount = Object.values(allPlayers.val() || {})
+          .filter(player => player.online !== false).length;
+        if (!existing.exists() && activeCount >= 12) {
+          throw new Error('اكتمل الحد الأقصى للعبة (12 متسابقاً).');
+        }
+        await playerRef.set({
+          userId,
+          name: userName,
+          avatar,
+          online: true
+        });
+        await playerRef.onDisconnect().update({ online: false });
+        db.ref('.info/connected').on('value', snapshot => {
+          if (snapshot.val() === true) playerRef.update({ online: true });
+        });
+        gameRef.on('value', snapshot => {
+          gameData = snapshot.val() || {};
+          if (gameData.roundId) subscribeRound(gameData.roundId);
+          setupTimeout();
+          render();
+          if (authUid === gameData.hostUid && !gameData.activePlayerUid &&
+              ['question', 'answering'].includes(gameData.status)) {
+            claimNextPlayer();
+          }
+        }, showFirebaseError);
+        window.setInterval(updateCountdown, 1000);
+      } catch (error) {
+        showFirebaseError(error);
+      }
+    }
+
+    connect();
+  </script>
+</body>
+</html>

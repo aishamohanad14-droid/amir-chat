@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pnpm:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api test
+        env:
+          NODE_ENV: test
+      - run: pnpm --filter api test:e2e
+        env:
+          NODE_ENV: test
+      - run: pnpm --filter web build
+      - run: pnpm --filter admin build
+
+  api-postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker pull postgres:16.6-alpine@sha256:589f3b24f30e60a2b33f79543ed51c8f897589bcde5c59f4dc0e814551eeeb0f
+      - run: docker build --file apps/api/Dockerfile.integration-test --label org.amir-chat.b0.integration=approved --tag amir-chat-b0-integration:ci .
+      - run: pnpm --filter api test:integration
+        env:
+          NODE_ENV: test

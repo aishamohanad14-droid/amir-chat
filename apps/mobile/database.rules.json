@@ -1,0 +1,188 @@
+{
+  "rules": {
+    "trixGames": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() == auth.uid)",
+        "hostUid": {
+          ".validate": "!data.exists() || newData.val() == data.val()"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('trixGames').child($roomId).child('hostUid').exists()"
+          }
+        }
+      }
+    },
+    "ludoGames": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() == auth.uid)",
+        "hostUid": {
+          ".validate": "!data.exists() || newData.val() == data.val()"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('ludoGames').child($roomId).child('hostUid').exists()"
+          }
+        }
+      }
+    },
+    "ludoMoves": {
+      "$roomId": {
+        "$matchId": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('ludoGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('ludoGames').child($roomId).child('status').val() == 'playing' && root.child('ludoGames').child($roomId).child('matchId').val() == $matchId"
+          }
+        }
+      }
+    },
+    "mafiaGames": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() == auth.uid)",
+        "hostUid": {
+          ".validate": "!data.exists() || newData.val() == data.val()"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('mafiaGames').child($roomId).child('hostUid').exists() && (data.exists() || root.child('mafiaGames').child($roomId).child('status').val() == 'waiting')"
+          }
+        }
+      }
+    },
+    "mafiaRoles": {
+      "$roomId": {
+        "$matchId": {
+          ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid)"
+          }
+        }
+      }
+    },
+    "mafiaActions": {
+      "$roomId": {
+        "$matchId": {
+          ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$roundId": {
+            ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            "$uid": {
+              ".read": "auth != null && (auth.uid == $uid || root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid)",
+              ".write": "auth != null && auth.uid == $uid && root.child('mafiaGames').child($roomId).child('hostUid').exists() && root.child('mafiaGames').child($roomId).child('status').val() == 'night' && root.child('mafiaGames').child($roomId).child('matchId').val() == $matchId && root.child('mafiaGames').child($roomId).child('roundId').val() == $roundId && root.child('mafiaGames').child($roomId).child('alive').child($uid).val() == true && (root.child('mafiaRoles').child($roomId).child($matchId).child($uid).val() == 'mafia' || root.child('mafiaRoles').child($roomId).child($matchId).child($uid).val() == 'doctor' || root.child('mafiaRoles').child($roomId).child($matchId).child($uid).val() == 'detective') && newData.hasChild('targetUid') && newData.child('targetUid').isString() && root.child('mafiaGames').child($roomId).child('players').child(newData.child('targetUid').val()).exists() && root.child('mafiaGames').child($roomId).child('alive').child(newData.child('targetUid').val()).val() == true"
+            }
+          }
+        }
+      }
+    },
+    "mafiaVotes": {
+      "$roomId": {
+        "$matchId": {
+          ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$roundId": {
+            ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            "$uid": {
+              ".read": "auth != null && (auth.uid == $uid || root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid)",
+              ".write": "auth != null && auth.uid == $uid && root.child('mafiaGames').child($roomId).child('hostUid').exists() && root.child('mafiaGames').child($roomId).child('status').val() == 'voting' && root.child('mafiaGames').child($roomId).child('matchId').val() == $matchId && root.child('mafiaGames').child($roomId).child('roundId').val() == $roundId && root.child('mafiaGames').child($roomId).child('alive').child($uid).val() == true && newData.hasChild('targetUid') && newData.child('targetUid').isString() && newData.child('targetUid').val() != $uid && root.child('mafiaGames').child($roomId).child('players').child(newData.child('targetUid').val()).exists() && root.child('mafiaGames').child($roomId).child('alive').child(newData.child('targetUid').val()).val() == true"
+            }
+          }
+        }
+      }
+    },
+    "mafiaInvestigations": {
+      "$roomId": {
+        "$matchId": {
+          ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$roundId": {
+            ".read": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            ".write": "auth != null && root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid",
+            "$uid": {
+              ".read": "auth != null && (auth.uid == $uid || root.child('mafiaGames').child($roomId).child('hostUid').val() == auth.uid)"
+            }
+          }
+        }
+      }
+    },
+    "liarGames": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() == auth.uid)",
+        "hostUid": {
+          ".validate": "!data.exists() || newData.val() == data.val()"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('liarGames').child($roomId).child('hostUid').exists()"
+          }
+        },
+        "votes": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('liarGames').child($roomId).child('phase').val() == 'voting'"
+          }
+        }
+      }
+    },
+    "liarSecrets": {
+      "$roomId": {
+        "$roundId": {
+          ".read": "auth != null && root.child('liarGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('liarGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('liarGames').child($roomId).child('hostUid').val() == auth.uid)"
+          }
+        }
+      }
+    },
+    "riddleGames": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() == auth.uid)",
+        "hostUid": {
+          ".validate": "!data.exists() || newData.val() == data.val()"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('riddleGames').child($roomId).child('hostUid').exists()"
+          }
+        },
+        "scores": {
+          "$uid": {
+            ".write": "auth != null && root.child('riddleGames').child($roomId).child('hostUid').val() == auth.uid"
+          }
+        }
+      }
+    },
+    "riddleBuzzers": {
+      "$roomId": {
+        "$roundId": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('riddleGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('riddleGames').child($roomId).child('roundId').val() == $roundId && (root.child('riddleGames').child($roomId).child('status').val() == 'question' || root.child('riddleGames').child($roomId).child('status').val() == 'answering')",
+            ".validate": "newData.isNumber()"
+          }
+        }
+      }
+    },
+    "riddleAnswers": {
+      "$roomId": {
+        "$roundId": {
+          ".read": "auth != null && root.child('riddleGames').child($roomId).child('hostUid').val() == auth.uid",
+          ".write": "auth != null && root.child('riddleGames').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('riddleGames').child($roomId).child('roundId').val() == $roundId && root.child('riddleGames').child($roomId).child('status').val() == 'answering' && root.child('riddleGames').child($roomId).child('activePlayerUid').val() == auth.uid && newData.hasChild('choice') && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3",
+            ".validate": "newData.hasChild('choice') || newData.hasChild('timeout')"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+node_modules/
+.pnpm-store/
+.pnpm/
+.turbo/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+
+# Local private keys and certificate material
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local database files and dumps
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+
+# Local backups
+*.bak
+*.backup
+*.log
+.DS_Store
+Thumbs.db
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/android/.gradle/
+apps/web/public/downloads/*.apk
+*.tsbuildinfo

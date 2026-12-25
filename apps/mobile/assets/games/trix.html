@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>لعبة تركس - أمير شات</title>
+  <style>
+    :root{--table:#0d4f2a;--panel:rgba(15,23,42,.92);--gold:#fbbf24}
+    *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+    body{margin:0;padding:8px;background:radial-gradient(circle at center,#1b6d38,#092d18);font-family:'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;color:#fff;overflow:hidden}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:8px 12px;border-radius:14px;border:1px solid #ffffff26;font-size:12px}
+    .team-score{text-align:center}.team-score strong{display:block;font-size:15px;color:var(--gold)}
+    .kingdom-badge{background:#991b1b;padding:5px 12px;border-radius:20px;font-weight:700;font-size:13px;border:1px solid #fca5a5}
+    .kingdom-center{text-align:center}.progress-text{font-size:10px;color:#cbd5e1;margin-top:3px}
+    .player-tag small{display:block;font-size:9px;color:#94a3b8}
+    .table-area{position:relative;flex:1;display:flex;align-items:center;justify-content:center;margin:6px 0}
+    .player-tag{position:absolute;background:#000a;padding:4px 10px;border-radius:12px;font-size:11px;border:1.5px solid transparent;transition:.3s}
+    .player-tag.active{border-color:var(--gold);box-shadow:0 0 10px var(--gold);transform:scale(1.05)}
+    .tag-top{top:4px}.tag-right{right:4px}.tag-left{left:4px}
+    .center-trick{width:min(210px,58vw);height:180px;position:relative;display:flex;align-items:center;justify-content:center}
+    .card{width:54px;height:78px;background:#fff;border-radius:8px;box-shadow:0 4px 10px #0008;display:flex;flex-direction:column;justify-content:space-between;padding:4px 6px;font-weight:700;position:relative;transition:.2s}
+    .card.red{color:#dc2626}.card.black{color:#0f172a}.card-top{font-size:13px;line-height:1;text-align:right}.card-center{font-size:24px;align-self:center;line-height:1}
+    .played-bottom{position:absolute;bottom:10px;z-index:4}.played-top{position:absolute;top:10px;z-index:1}.played-right{position:absolute;right:25px;z-index:2;transform:rotate(-15deg)}.played-left{position:absolute;left:25px;z-index:3;transform:rotate(15deg)}
+    .hand-container{background:var(--panel);padding:10px 6px 14px;border-radius:16px 16px 0 0;border-top:1px solid #ffffff26}
+    .status-msg{text-align:center;font-size:12px;color:var(--gold);margin-bottom:8px;font-weight:700}
+    .player-hand{display:flex;justify-content:center;align-items:flex-end;height:88px;padding:0 10px}
+    .player-hand .card{margin-right:-22px;cursor:pointer;border:1px solid #cbd5e1}.player-hand .card:first-child{margin-right:0}.player-hand .card.playable:hover,.player-hand .card.playable:active{transform:translateY(-14px);box-shadow:0 0 12px var(--gold);z-index:30}.player-hand .card.disabled{filter:brightness(.55);pointer-events:none}
+    .modal-overlay{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:100;padding:16px}.modal-overlay.show{display:flex}
+    .modal-box{background:#1e293b;border:2px solid var(--gold);border-radius:18px;padding:20px;width:100%;max-width:340px;text-align:center}.modal-box h3{margin-top:0;color:var(--gold)}
+    .exchange-grid{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:12px 0}.exchange-grid .card{transform:none!important;margin:0!important;width:48px;height:70px;cursor:pointer}.exchange-grid .card.selected{outline:3px solid var(--gold);transform:translateY(-5px)!important}.exchange-confirm{width:100%;padding:12px;border:0;border-radius:10px;background:#10b981;color:#fff;font-weight:700}.exchange-confirm:disabled{opacity:.45}
+    .kingdom-btn{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:0;background:#334155;color:#fff;font-size:15px;font-weight:700;cursor:pointer;text-align:right}.kingdom-btn:hover{background:#475569}.kingdom-btn:disabled{opacity:.35;cursor:not-allowed}
+    .restart-btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;background:#10b981;color:#fff;font-size:16px;font-weight:700}
+    .result-box{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000b;z-index:90}.result-box.show{display:flex}.result-card{width:min(88vw,360px);background:#1e293b;border:2px solid var(--gold);border-radius:18px;padding:18px;text-align:center}.result-card button{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="team-score"><span>فريقنا</span><strong id="our-score">0</strong></div>
+    <div class="kingdom-center"><div class="kingdom-badge" id="kingdom-label">بانتظار الاختيار</div><div class="progress-text" id="progress-text">المملكة 0 / 20</div></div>
+    <div class="team-score"><span>الخصوم</span><strong id="opp-score">0</strong></div>
+  </div>
+  <div class="table-area">
+    <div class="player-tag tag-top" id="tag-2">شريكك (أعلى)<small id="rem-2">متبقي: 5 ممالك</small></div>
+    <div class="player-tag tag-right" id="tag-1">خصم 1 (يمين)<small id="rem-1">متبقي: 5 ممالك</small></div>
+    <div class="player-tag tag-left" id="tag-3">خصم 2 (يسار)<small id="rem-3">متبقي: 5 ممالك</small></div>
+    <div class="center-trick" id="center-area"></div>
+  </div>
+  <div class="hand-container">
+    <div class="status-msg" id="status-msg">جاري توزيع الأوراق...</div>
+    <div class="player-hand" id="player-hand"></div>
+  </div>
+  <div class="modal-overlay" id="kingdom-modal">
+    <div class="modal-box"><h3>أنت صاحب المملكة</h3><p>اختر المملكة لهذه الجولة</p><div id="kingdom-options"></div></div>
+  </div>
+  <div class="modal-overlay" id="queens-modal">
+    <div class="modal-box"><h3>تبديل البنات</h3><p>اختر 3 أوراق لإرسالها لشريكك</p><div class="exchange-grid" id="exchange-grid"></div><button class="exchange-confirm" id="exchange-confirm" disabled>تأكيد التبديل</button></div>
+  </div>
+  <div class="modal-overlay" id="gameover-modal">
+    <div class="modal-box"><h2 style="color:var(--gold);margin-top:0">انتهت الممالك الـ20</h2><p id="final-result-text"></p><button class="restart-btn" id="new-match">بدء مباراة جديدة</button></div>
+  </div>
+  <script>
+    'use strict';
+    const params=new URLSearchParams(location.search),roomId=params.get('roomId')||'',userId=params.get('userId')||'',userName=params.get('userName')||'لاعب';
+    const suits=[{id:'spades',symbol:'♠',color:'black',order:1},{id:'hearts',symbol:'♥',color:'red',order:2},{id:'clubs',symbol:'♣',color:'black',order:3},{id:'diamonds',symbol:'♦',color:'red',order:4}];
+    const ranks=[2,3,4,5,6,7,8,9,10,11,12,13,14];
+    const rankLabel=v=>v===11?'J':v===12?'Q':v===13?'K':v===14?'A':String(v);
+    const kingdoms=[
+      {id:'king',name:'الشيخ كبة',detail:'تجنب أكل الكنك K'},
+      {id:'queens',name:'البنات',detail:'-25 لكل بنت'},
+      {id:'slaps',name:'اللطوش',detail:'-15 لكل أكلة'},
+      {id:'diamonds',name:'الديناري',detail:'-10 لكل ورقة ديناري'},
+      {id:'trix',name:'تركس',detail:'أعلى ترتيب عند التخلّص'}
+    ];
+    let db,authUid='',hostUid='',gameRef,game={},hands=[[],[],[],[]],currentTrick=[],turn=0,kingOwner=0,currentKingdom=null,usedKingdoms=[[],[],[],[]],scores={us:0,opp:0},finishOrder=[],busy=false,matchEnded=false,totalKingdomsPlayed=0,firstDeal=true,diamondsBroken=false,selectedExchange=new Set();
+    const statusEl=document.getElementById('status-msg'),handEl=document.getElementById('player-hand'),centerEl=document.getElementById('center-area');
+
+    function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+    function suitInfo(id){return suits.find(s=>s.id===id)||suits[0]}
+    function updateKingdomProgress(){
+      const progress=document.getElementById('progress-text');
+      if(progress)progress.textContent=`المملكة ${Math.min(totalKingdomsPlayed,20)} / 20`;
+      [1,2,3].forEach(i=>{
+        const el=document.getElementById(`rem-${i}`);
+        if(el)el.textContent=`متبقي: ${Math.max(0,5-usedKingdoms[i].length)} ممالك`;
+      });
+      const partner=document.querySelector('#tag-2 small');
+      if(partner)partner.textContent=`متبقي: ${Math.max(0,5-usedKingdoms[2].length)} ممالك`;
+    }
+    function onGameEnd(winnerId){
+      const payload=JSON.stringify({type:'gameEnd',winnerId:String(winnerId),roundId:String(game.matchId||roomId)});
+      if(window.FlutterGameBridge?.postMessage)window.FlutterGameBridge.postMessage(payload);
+      if(window.ReactNativeWebView?.postMessage)window.ReactNativeWebView.postMessage(payload);
+      if(window.flutter_inappwebview?.callHandler)window.flutter_inappwebview.callHandler('onGameEnd',String(winnerId));
+    }
+    function createDeck(){
+      const deck=[];
+      suits.forEach(s=>ranks.forEach(v=>deck.push({suit:s.id,symbol:s.symbol,color:s.color,suitOrder:s.order,val:v,label:rankLabel(v)})));
+      for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+      return deck;
+    }
+    function sortHand(hand){return hand.sort((a,b)=>a.suitOrder-b.suitOrder||b.val-a.val)}
+    function cardHtml(card,classes=''){
+      return `<div class="card ${card.color} ${classes}" data-suit="${card.suit}" data-val="${card.val}"><div class="card-top">${card.label} ${card.symbol}</div><div class="card-center">${card.symbol}</div></div>`;
+    }
+    function canPlay(card){
+      if(turn!==0||busy)return false;
+      if(!currentTrick.length){
+        if(card.suit==='diamonds'&&!diamondsBroken){
+          const hasOther=hands[0].some(c=>c.suit!=='diamonds');
+          if(hasOther)return false;
+        }
+        return true;
+      }
+      const led=suitInfo(currentTrick[0].card.suit);
+      const has=hands[0].some(c=>c.suit===led.id);
+      return has?card.suit===led.id:true;
+    }
+    function renderHand(){
+      handEl.innerHTML=hands[0].map(card=>cardHtml(card,canPlay(card)?'playable':'disabled')).join('');
+      handEl.querySelectorAll('.card.playable').forEach(el=>el.onclick=()=>playCard(0,{suit:el.dataset.suit,val:Number(el.dataset.val)}));
+    }
+    function renderTrick(){
+      centerEl.innerHTML='';
+      currentTrick.forEach(({player,card})=>{
+        const cls=player===0?'played-bottom':player===2?'played-top':player===1?'played-right':'played-left';
+        centerEl.insertAdjacentHTML('beforeend',cardHtml(card,cls));
+      });
+      for(let i=0;i<4;i++){
+        const tag=document.getElementById(`tag-${i===0?2:i}`);
+        if(tag)tag.classList.toggle('active',turn===i);
+      }
+    }
+    function updateStatus(){
+      document.getElementById('our-score').textContent=scores.us;
+      document.getElementById('opp-score').textContent=scores.opp;
+      document.getElementById('kingdom-label').textContent=currentKingdom?kingdoms.find(k=>k.id===currentKingdom)?.name:'بانتظار الاختيار';
+      updateKingdomProgress();
+      statusEl.textContent=turn===0?'دورك — اسحب أو اختر ورقة':`دور ${['أنت','خصم 1','شريكك','خصم 2'][turn]}`;
+      renderTrick();
+    }
+    function startNewDeal(){
+      if(totalKingdomsPlayed>=20)return endMatch();
+      busy=false;currentTrick=[];finishOrder=[];
+      diamondsBroken=false;
+      const deck=createDeck();hands=[[],[],[],[]];
+      deck.forEach((card,i)=>hands[i%4].push(card));
+      hands.forEach(sortHand);
+      if(firstDeal){kingOwner=hands.findIndex(h=>h.some(c=>c.suit==='hearts'&&c.val===7));if(kingOwner<0)kingOwner=0;firstDeal=false}
+      turn=kingOwner;
+      promptKingdom();
+    }
+    function promptKingdom(){
+      const available=kingdoms.filter(k=>!usedKingdoms[kingOwner].includes(k.id));
+      if(!available.length){
+        kingOwner=(kingOwner+1)%4;
+        if(totalKingdomsPlayed>=20||usedKingdoms.every(list=>list.length===5))return endMatch();
+        promptKingdom();return;
+      }
+      if(kingOwner===0){
+        document.getElementById('kingdom-options').innerHTML=available.map(k=>`<button class="kingdom-btn" data-kingdom="${k.id}">${k.name} — ${k.detail}</button>`).join('');
+        document.querySelectorAll('.kingdom-btn').forEach(btn=>btn.onclick=()=>selectKingdom(btn.dataset.kingdom));
+        document.getElementById('kingdom-modal').classList.add('show');
+      }else{
+        selectKingdom(available[Math.floor(Math.random()*available.length)].id);
+      }
+    }
+    function selectKingdom(id){
+      if(usedKingdoms[kingOwner].includes(id))return;
+      usedKingdoms[kingOwner].push(id);currentKingdom=id;
+      totalKingdomsPlayed++;
+      updateKingdomProgress();
+      document.getElementById('kingdom-modal').classList.remove('show');
+      turn=kingOwner;
+      updateStatus();renderHand();
+      if(id==='queens')startQueensExchange();
+      if(turn!==0)setTimeout(()=>botTurn(),650);
+    }
+    function startQueensExchange(){
+      busy=true;
+      selectedExchange=new Set();
+      const grid=document.getElementById('exchange-grid');
+      grid.innerHTML=hands[0].map(card=>cardHtml(card)).join('');
+      grid.querySelectorAll('.card').forEach(el=>el.onclick=()=>{
+        const key=`${el.dataset.suit}:${el.dataset.val}`;
+        if(selectedExchange.has(key))selectedExchange.delete(key);else if(selectedExchange.size<3)selectedExchange.add(key);
+        el.classList.toggle('selected',selectedExchange.has(key));
+        document.getElementById('exchange-confirm').disabled=selectedExchange.size!==3;
+      });
+      document.getElementById('exchange-confirm').disabled=true;
+      document.getElementById('exchange-confirm').onclick=confirmQueensExchange;
+      document.getElementById('queens-modal').classList.add('show');
+    }
+    function takeCardKeys(hand,keys){
+      return hands[hand].filter(c=>keys.has(`${c.suit}:${c.val}`));
+    }
+    function confirmQueensExchange(){
+      const sent=takeCardKeys(0,selectedExchange);
+      const partnerKeys=new Set([...hands[2]].sort(()=>Math.random()-.5).slice(0,3).map(c=>`${c.suit}:${c.val}`));
+      const received=takeCardKeys(2,partnerKeys);
+      hands[0]=hands[0].filter(c=>!selectedExchange.has(`${c.suit}:${c.val}`)).concat(received);
+      hands[2]=hands[2].filter(c=>!partnerKeys.has(`${c.suit}:${c.val}`)).concat(sent);
+      const keys1=new Set([...hands[1]].sort(()=>Math.random()-.5).slice(0,3).map(c=>`${c.suit}:${c.val}`));
+      const received1=takeCardKeys(1,keys1);
+      const keys3=new Set([...hands[3]].sort(()=>Math.random()-.5).slice(0,3).map(c=>`${c.suit}:${c.val}`));
+      const received3=takeCardKeys(3,keys3);
+      hands[1]=hands[1].filter(c=>!keys1.has(`${c.suit}:${c.val}`)).concat(received3);
+      hands[3]=hands[3].filter(c=>!keys3.has(`${c.suit}:${c.val}`)).concat(received1);
+      hands.forEach(sortHand);
+      document.getElementById('queens-modal').classList.remove('show');
+      busy=false;renderHand();updateStatus();
+      if(turn!==0)setTimeout(()=>botTurn(),650);
+    }
+    function findCard(player,cardValue){
+      const index=hands[player].findIndex(c=>c.suit===cardValue.suit&&c.val===cardValue.val);
+      return index>=0?hands[player].splice(index,1)[0]:null;
+    }
+    function playCard(player,cardValue){
+      if(busy||turn!==player)return;
+      if(cardValue.suit==='diamonds'){
+        if(!currentTrick.length){
+          if(!diamondsBroken&&hands[player].some(c=>c.suit!=='diamonds'))return;
+        }else if(currentTrick[0].card.suit!== 'diamonds'){
+          diamondsBroken=true;
+        }
+        if(currentTrick.length===0)diamondsBroken=true;
+      }
+      const card=findCard(player,cardValue);if(!card)return;
+      busy=true;
+      if(currentKingdom==='trix'&&hands[player].length===0&&!finishOrder.includes(player))finishOrder.push(player);
+      if(player===0)renderHand();
+      currentTrick.push({player,card});
+      updateStatus();
+      setTimeout(()=>{
+        if(currentTrick.length===4)resolveTrick();
+        else{turn=(turn+1)%4;busy=false;updateStatus();renderHand();if(turn!==0)setTimeout(()=>botTurn(),650)}
+      },320);
+    }
+    function botTurn(){
+      if(busy||turn===0)return;
+      const hand=hands[turn];
+      if(!hand.length){turn=(turn+1)%4;if(turn===0)busy=false;renderHand();updateStatus();if(turn!==0)setTimeout(()=>botTurn(),650);return}
+      let choices=hand.slice();
+      if(currentTrick.length){
+        const led=currentTrick[0].card.suit;
+        const follow=choices.filter(c=>c.suit===led);
+        if(follow.length)choices=follow;
+      }else if(!diamondsBroken&&choices.some(c=>c.suit==='diamonds')){
+        const hasOther=choices.some(c=>c.suit!=='diamonds');
+        if(hasOther)choices=choices.filter(c=>c.suit!=='diamonds');
+      }
+      let card;
+      if(currentKingdom==='king')card=[...choices].sort((a,b)=>a.val-b.val).find(c=>c.val===13&&c.suit==='hearts')||[...choices].sort((a,b)=>a.val-b.val)[0];
+      else if(currentKingdom==='queens')card=[...choices].sort((a,b)=>a.val-b.val).find(c=>c.val===12)||[...choices].sort((a,b)=>a.val-b.val)[0];
+      else if(currentKingdom==='diamonds')card=[...choices].sort((a,b)=>a.val-b.val).find(c=>c.suit==='diamonds')||[...choices].sort((a,b)=>a.val-b.val)[0];
+      else card=[...choices].sort((a,b)=>a.val-b.val)[0];
+      if(card)playCard(turn,{suit:card.suit,val:card.val});
+    }
+    function resolveTrick(){
+      const led=currentTrick[0].card.suit;
+      let winner=currentTrick[0];
+      currentTrick.forEach(entry=>{if(entry.card.suit===led&&entry.card.val>winner.card.val)winner=entry});
+      const captured=currentTrick.map(x=>x.card);
+      applyKingdomPenalty(winner.player,captured);
+      currentTrick=[];
+      statusEl.textContent=`الفاوز بالأكلة: ${['أنت','خصم 1','شريكك','خصم 2'][winner.player]}`;
+      busy=false;turn=winner.player;
+      setTimeout(()=>{
+        if(hands.every(h=>h.length===0))finishDeal();
+        else{updateStatus();renderHand();if(turn!==0)setTimeout(()=>botTurn(),650)}
+      },700);
+    }
+    function applyKingdomPenalty(winnerPlayer,cards){
+      if(!cards.length)return;
+      let penalty=0;
+      if(currentKingdom==='king'){
+        if(cards.some(c=>c.suit==='hearts'&&c.val===13))penalty=-75;
+      }else if(currentKingdom==='queens'){
+        penalty=cards.filter(c=>c.val===12).length*-25;
+      }else if(currentKingdom==='slaps'){
+        penalty=-15;
+      }else if(currentKingdom==='diamonds'){
+        penalty=cards.filter(c=>c.suit==='diamonds').length*-10;
+      }else if(currentKingdom==='trix'){
+        const position=hands.every(h=>h.length>0)?null:null;
+      }
+      if(penalty){if(winnerPlayer%2===0)scores.us+=penalty;else scores.opp+=penalty}
+      updateScores();
+    }
+    function finishDeal(){
+      if(currentKingdom==='trix'){
+        finishOrder.forEach((p,i)=>{const points=[200,150,100,50][i]||0;if(p%2===0)scores.us+=points;else scores.opp+=points});
+      }
+      kingOwner=(kingOwner+1)%4;
+      updateScores();
+      setTimeout(()=>{
+        if(totalKingdomsPlayed>=20||usedKingdoms.every(list=>list.length===5))endMatch();else startNewDeal();
+      },1200);
+    }
+    function updateScores(){
+      document.getElementById('our-score').textContent=scores.us;
+      document.getElementById('opp-score').textContent=scores.opp;
+    }
+    function endMatch(){
+      busy=true;matchEnded=true;
+      const us=scores.us,opp=scores.opp,winner=us>=opp?'فريقنا':'الخصوم';
+      document.getElementById('final-result-text').textContent=`فاز ${winner} — فريقنا ${us} نقطة — الخصوم ${opp} نقطة`;
+      document.getElementById('gameover-modal').classList.add('show');
+      onGameEnd(us>=opp?'us':'opp');
+    }
+    async function connect(){
+      if(!roomId||!userId){statusEl.textContent='معرف الغرفة واللاعب مطلوب';return}
+      let config;try{config=JSON.parse(params.get('firebaseConfig')||'{}')}catch(_){statusEl.textContent='إعداد Firebase غير صالح';return}
+      if(!config.apiKey||!config.databaseURL||!window.firebase){statusEl.textContent='Firebase غير متاح';startNewDeal();return}
+      try{
+        firebase.initializeApp(config);await firebase.auth().signInAnonymously();authUid=firebase.auth().currentUser.uid;db=firebase.database();gameRef=db.ref(`trixGames/${roomId}`);
+        const hostSnap=await gameRef.child('hostUid').once('value');if(hostSnap.exists())hostUid=hostSnap.val();else{const tx=await gameRef.child('hostUid').transaction(v=>v||authUid);hostUid=tx.snapshot.val()}
+        const playerRef=gameRef.child(`players/${authUid}`);await playerRef.set({name:userName,online:true});await playerRef.onDisconnect().update({online:false});
+        gameRef.on('value',snap=>{game=snap.val()||{}});
+        if(hostUid===authUid)gameRef.update({status:'playing',matchId:`${Date.now()}`});
+        startNewDeal();
+      }catch(error){statusEl.textContent=error.message||'تعذر الاتصال';startNewDeal()}
+    }
+    function resetFullMatch(){
+      document.getElementById('gameover-modal').classList.remove('show');
+      scores={us:0,opp:0};usedKingdoms=[[],[],[],[]];totalKingdomsPlayed=0;
+      firstDeal=true;kingOwner=0;matchEnded=false;diamondsBroken=false;
+      updateScores();updateKingdomProgress();startNewDeal();
+    }
+    window.resetFullMatch=resetFullMatch;
+    document.getElementById('new-match').onclick=resetFullMatch;
+    connect();
+  </script>
+</body>
+</html>

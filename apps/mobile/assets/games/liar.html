@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>مين الكاذب</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #121218;
+      color: #f7f7fb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #121218; }
+    main { width: min(100%, 560px); margin: 0 auto; padding: 14px; }
+    .card { background: #1d1d28; border: 1px solid #30303e; border-radius: 18px; padding: 18px; }
+    h1 { margin: 0 0 6px; font-size: 23px; }
+    h2 { margin: 4px 0 12px; font-size: 18px; }
+    p { line-height: 1.65; }
+    .muted { color: #a7a7b5; font-size: 13px; }
+    .status { padding: 10px 12px; margin: 14px 0; border-radius: 10px; background: #282837; color: #c9c9d6; }
+    .error { color: #ff9a9a; background: #3a2026; }
+    .secret { text-align: center; padding: 20px 10px; color: #6de0d4; font-weight: 700; font-size: 26px; }
+    .liar { text-align: center; padding: 20px 10px; color: #ff8b8b; font-weight: 700; font-size: 23px; }
+    .players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
+    .player { display: flex; align-items: center; gap: 9px; min-width: 0; border-radius: 12px; background: #292936; padding: 9px; }
+    .player img, .avatar-placeholder { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; object-fit: cover; background: #48485c; }
+    .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button, select {
+      width: 100%; min-height: 46px; border: 0; border-radius: 11px; margin: 5px 0;
+      padding: 10px 14px; font: inherit; color: #fff; background: #6959dc;
+    }
+    button { font-weight: 700; cursor: pointer; }
+    button.secondary { background: #343443; border: 1px solid #555568; }
+    button:disabled { opacity: .48; cursor: default; }
+    .vote-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .result { border-radius: 12px; padding: 14px; background: #292936; line-height: 1.8; }
+    .winner { color: #75e1b5; font-weight: 700; }
+    .avatar-placeholder { display: inline-flex; align-items: center; justify-content: center; }
+    @media (max-width: 360px) {
+      main { padding: 9px; }
+      .card { padding: 13px; }
+      .players, .vote-list { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>🕵️ مين الكاذب</h1>
+      <div id="room-info" class="muted">جارٍ تجهيز اللعبة...</div>
+      <div id="status" class="status" role="status" aria-live="polite">جارٍ الاتصال...</div>
+      <div id="game-area"></div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+
+    const params = new URLSearchParams(window.location.search);
+    const roomId = params.get('roomId') || '';
+    const userId = params.get('userId') || '';
+    const userName = params.get('userName') || 'لاعب';
+    const avatar = params.get('avatar') || '';
+    const statusEl = document.getElementById('status');
+    const gameArea = document.getElementById('game-area');
+    const categories = {
+      'أكلات': ['شاورما', 'منسف', 'كبسة', 'مقلوبة', 'فلافل', 'بيتزا', 'منسف', 'كنافة'],
+      'دول': ['الأردن', 'مصر', 'المغرب', 'اليابان', 'إيطاليا', 'البرازيل', 'تركيا', 'كندا'],
+      'حيوانات': ['جمل', 'أسد', 'دلفين', 'زرافة', 'بطريق', 'فيل', 'ثعلب', 'سلحفاة'],
+      'مهن': ['طبيب', 'مهندس', 'طيار', 'معلم', 'مصور', 'طباخ', 'مزارع', 'ممرض']
+    };
+
+    let db;
+    let authUid = '';
+    let gameRef;
+    let playerRef;
+    let secretRef;
+    let gameData = {};
+    let mySecret = null;
+    let subscribedRound = '';
+    let endedRound = '';
+    let fatalError = '';
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    function safeAvatar(value) {
+      const source = String(value || '');
+      if (/^https:\/\/[^ ]+$/i.test(source) ||
+          /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(source)) {
+        return source;
+      }
+      return '';
+    }
+
+    function setStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.className = isError ? 'status error' : 'status';
+    }
+
+    function onGameEnd(winnerId, roundId) {
+      const payload = JSON.stringify({
+        type: 'gameEnd',
+        winnerId: String(winnerId),
+        roundId: String(roundId || '')
+      });
+      if (window.FlutterGameBridge && window.FlutterGameBridge.postMessage) {
+        window.FlutterGameBridge.postMessage(payload);
+      }
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(payload);
+      }
+      if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+        window.flutter_inappwebview.callHandler('onGameEnd', String(winnerId));
+      }
+    }
+
+    function currentPlayers() {
+      return Object.entries(gameData.players || {});
+    }
+
+    function displayPlayer([uid, player]) {
+      const image = safeAvatar(player.avatar);
+      const picture = image
+        ? `<img src="${escapeHtml(image)}" alt="">`
+        : '<span class="avatar-placeholder" aria-hidden="true">👤</span>';
+      return `<li class="player">${picture}<span class="player-name">${escapeHtml(player.name || 'لاعب')}</span></li>`;
+    }
+
+    function render() {
+      if (fatalError) {
+        setStatus(fatalError, true);
+        gameArea.replaceChildren();
+        return;
+      }
+      const entries = currentPlayers();
+      const online = entries.filter(([, player]) => player.online !== false);
+      const isHost = authUid && gameData.hostUid === authUid;
+      const myPlayer = gameData.players && gameData.players[authUid];
+      document.getElementById('room-info').textContent =
+        `الغرفة: ${roomId} · أهلاً ${userName}`;
+
+      if (!gameData.status || gameData.status === 'waiting') {
+        setStatus(`المتواجدون الآن: ${online.length} من 10`, false);
+        const categoryOptions = Object.keys(categories).map(category =>
+          `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`
+        ).join('');
+        gameArea.innerHTML = `
+          <h2>اللاعبون</h2>
+          <ul class="players">${entries.map(displayPlayer).join('')}</ul>
+          ${isHost ? `
+            <label for="category">اختر التصنيف</label>
+            <select id="category">${categoryOptions}</select>
+            <button id="start" ${online.length < 3 || online.length > 10 ? 'disabled' : ''}>ابدأ الجولة (3–10 لاعبين)</button>
+          ` : '<p class="muted">بانتظار مالك الجولة لبدئها.</p>'}
+        `;
+        const start = document.getElementById('start');
+        if (start) start.onclick = startGame;
+        return;
+      }
+
+      if (gameData.status === 'playing') {
+        if (gameData.roundId && subscribedRound !== gameData.roundId) {
+          subscribeToSecret(gameData.roundId);
+        }
+        const secretHtml = !mySecret
+          ? '<p class="muted">جارٍ تحميل دورك السري...</p>'
+          : mySecret.isLiar
+            ? '<div class="liar">أنت برا السالفة! حاول اكتشاف الكلمة.</div>'
+            : `<div class="secret">الكلمة: ${escapeHtml(mySecret.word)}</div>`;
+        const hostControl = isHost && gameData.phase === 'discussion'
+          ? '<button id="to-voting" class="secondary">إنهاء النقاش وبدء التصويت</button>'
+          : '';
+        const votingControl = isHost && gameData.phase === 'voting'
+          ? '<button id="reveal">إنهاء التصويت وكشف النتيجة</button>'
+          : '';
+        const voteInfo = gameData.phase === 'voting'
+          ? `<p>أصوات مسجلة: ${Object.keys(gameData.votes || {}).length} / ${online.length}</p>`
+          : '<p class="muted">تحدثوا في المايكروفون وحاولوا اكتشاف اللاعب الذي لا يعرف الكلمة.</p>';
+        gameArea.innerHTML = `
+          <h2>${gameData.phase === 'voting' ? 'وقت التصويت' : 'مرحلة النقاش'}</h2>
+          ${secretHtml}
+          ${voteInfo}
+          ${gameData.phase === 'voting' ? renderVoteButtons(entries) : ''}
+          ${hostControl}${votingControl}
+        `;
+        const toVoting = document.getElementById('to-voting');
+        const reveal = document.getElementById('reveal');
+        if (toVoting) toVoting.onclick = beginVoting;
+        if (reveal) reveal.onclick = revealResult;
+        return;
+      }
+
+      if (gameData.status === 'result') {
+        const result = gameData.result || {};
+        const winner = result.winnerId === 'citizens'
+          ? 'فاز فريق المواطنين'
+          : result.winnerId === 'draw'
+            ? 'انتهت الجولة بالتعادل'
+            : `فاز الكاذب: ${escapeHtml(result.liarName || 'لاعب')}`;
+        setStatus('انتهت الجولة', false);
+        gameArea.innerHTML = `
+          <div class="result">
+            <div class="winner">${winner}</div>
+            <div>الكلمة السرية: <strong>${escapeHtml(result.word || '—')}</strong></div>
+            <div>الكاذب: <strong>${escapeHtml(result.liarName || '—')}</strong></div>
+            <div>الأكثر تصويتاً: <strong>${escapeHtml(result.votedName || 'لا أحد')}</strong></div>
+          </div>
+          ${isHost ? '<button id="new-round" class="secondary">بدء جولة جديدة</button>' : ''}
+        `;
+        const newRound = document.getElementById('new-round');
+        if (newRound) newRound.onclick = resetRound;
+        if (gameData.roundId && endedRound !== `${gameData.roundId}:${result.winnerId}`) {
+          endedRound = `${gameData.roundId}:${result.winnerId}`;
+          onGameEnd(result.winnerId || 'draw', gameData.roundId);
+        }
+      }
+    }
+
+    function renderVoteButtons(entries) {
+      if (gameData.votes && gameData.votes[authUid]) {
+        return '<p class="winner">تم تسجيل تصويتك.</p>';
+      }
+      const choices = entries.filter(([uid, player]) =>
+        uid !== authUid && player.online !== false
+      );
+      return `<p>اختر من تشك أنه الكاذب:</p><div class="vote-list">${
+        choices.map(([uid, player]) =>
+          `<button class="secondary vote" data-uid="${escapeHtml(uid)}">${escapeHtml(player.name || 'لاعب')}</button>`
+        ).join('')
+      }</div>`;
+    }
+
+    async function startGame() {
+      try {
+        if (gameData.hostUid !== authUid) throw new Error('بدء الجولة متاح لمالكها فقط.');
+        const activePlayers = currentPlayers().filter(([, player]) => player.online !== false);
+        if (activePlayers.length < 3 || activePlayers.length > 10) {
+          throw new Error('تحتاج الجولة إلى 3–10 لاعبين متصلين.');
+        }
+        const category = document.getElementById('category').value;
+        const words = categories[category];
+        const word = words[Math.floor(Math.random() * words.length)];
+        const liarUid = activePlayers[Math.floor(Math.random() * activePlayers.length)][0];
+        const roundId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        await gameRef.child('votes').remove();
+        const secrets = activePlayers.map(([uid]) =>
+          db.ref(`liarSecrets/${roomId}/${roundId}/${uid}`).set({
+            word,
+            isLiar: uid === liarUid
+          })
+        );
+        await Promise.all(secrets);
+        await gameRef.update({
+          status: 'playing',
+          phase: 'discussion',
+          category,
+          roundId,
+          round: Number(gameData.round || 0) + 1,
+          result: null,
+          startedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      } catch (error) {
+        setStatus(error.message || 'تعذر بدء الجولة. تحقق من اتصال Firebase وقواعده.', true);
+      }
+    }
+
+    async function beginVoting() {
+      try {
+        if (gameData.hostUid !== authUid) throw new Error('إدارة الجولة لمالكها فقط.');
+        await gameRef.child('votes').remove();
+        await gameRef.update({ phase: 'voting' });
+      } catch (error) {
+        setStatus(error.message || 'تعذر بدء التصويت.', true);
+      }
+    }
+
+    async function castVote(targetUid) {
+      try {
+        if (gameData.phase !== 'voting') throw new Error('التصويت غير متاح الآن.');
+        await gameRef.child(`votes/${authUid}`).set(targetUid);
+      } catch (error) {
+        setStatus(error.message || 'تعذر تسجيل التصويت.', true);
+      }
+    }
+
+    async function revealResult() {
+      try {
+        if (gameData.hostUid !== authUid) throw new Error('كشف النتيجة لمالك الجولة فقط.');
+        const votesSnapshot = await gameRef.child('votes').once('value');
+        const votes = votesSnapshot.val() || {};
+        const totals = {};
+        Object.values(votes).forEach(uid => {
+          totals[uid] = (totals[uid] || 0) + 1;
+        });
+        const topCount = Math.max(0, ...Object.values(totals));
+        const topUids = Object.keys(totals).filter(uid => totals[uid] === topCount);
+        const privateSnapshot = await db.ref(
+          `liarSecrets/${roomId}/${gameData.roundId}`
+        ).once('value');
+        const privateData = privateSnapshot.val() || {};
+        const liarUid = Object.keys(privateData).find(uid => privateData[uid].isLiar);
+        if (!liarUid) throw new Error('تعذر العثور على الدور السري؛ لم تُكشف النتيجة.');
+        const playerMap = gameData.players || {};
+        const liar = playerMap[liarUid] || {};
+        const voted = topUids.length === 1 ? playerMap[topUids[0]] : null;
+        const winnerId = topCount === 0
+          ? 'draw'
+          : topUids.includes(liarUid)
+            ? 'citizens'
+            : (liar.userId || liarUid);
+        await gameRef.update({
+          status: 'result',
+          phase: 'result',
+          result: {
+            liarUid,
+            liarName: liar.name || 'لاعب',
+            word: privateData[liarUid].word,
+            votedName: voted ? (voted.name || 'لاعب') : (topCount ? 'تعادل في التصويت' : 'لا أحد'),
+            winnerId,
+            voteCount: topCount
+          }
+        });
+      } catch (error) {
+        setStatus(error.message || 'تعذر كشف النتيجة.', true);
+      }
+    }
+
+    async function resetRound() {
+      try {
+        if (gameData.hostUid !== authUid) throw new Error('بدء جولة جديدة لمالكها فقط.');
+        await gameRef.child('votes').remove();
+        await gameRef.update({
+          status: 'waiting',
+          phase: 'lobby',
+          roundId: null,
+          result: null
+        });
+        if (secretRef) secretRef.off();
+        secretRef = null;
+        mySecret = null;
+        subscribedRound = '';
+      } catch (error) {
+        setStatus(error.message || 'تعذر إعادة الجولة.', true);
+      }
+    }
+
+    function subscribeToSecret(roundId) {
+      subscribedRound = roundId;
+      if (secretRef) secretRef.off();
+      secretRef = db.ref(`liarSecrets/${roomId}/${roundId}/${authUid}`);
+      secretRef.on(
+        'value',
+        snapshot => {
+          mySecret = snapshot.val();
+          render();
+        },
+        error => setStatus(`تعذر تحميل دورك الخاص: ${error.message}`, true)
+      );
+    }
+
+    function showFirebaseError(error) {
+      fatalError = error && error.message
+        ? `تعذر الاتصال بـ Firebase: ${error.message}`
+        : 'تعذر الاتصال بـ Firebase.';
+      render();
+    }
+
+    async function connect() {
+      if (!roomId || !userId) {
+        fatalError = 'بيانات الغرفة أو اللاعب غير موجودة في الرابط.';
+        render();
+        return;
+      }
+      const configText = params.get('firebaseConfig') || '{}';
+      let config;
+      try {
+        config = JSON.parse(configText);
+      } catch (_) {
+        fatalError = 'إعداد Firebase غير صالح.';
+        render();
+        return;
+      }
+      if (!config.apiKey || !config.databaseURL || !config.projectId) {
+        fatalError = 'لم يتم ضبط Firebase بعد. أضف مفاتيح المشروع عبر FIREBASE_API_KEY وFIREBASE_DATABASE_URL وFIREBASE_PROJECT_ID عند البناء.';
+        render();
+        return;
+      }
+      if (!window.firebase) {
+        fatalError = 'تعذر تحميل Firebase SDK. تحقق من اتصال الإنترنت.';
+        render();
+        return;
+      }
+
+      try {
+        firebase.initializeApp(config);
+        await firebase.auth().signInAnonymously();
+        authUid = firebase.auth().currentUser.uid;
+        db = firebase.database();
+        gameRef = db.ref(`liarGames/${roomId}`);
+
+        const hostTransaction = await gameRef.child('hostUid').transaction(
+          current => current || authUid
+        );
+        if (!hostTransaction.committed && !hostTransaction.snapshot.exists()) {
+          throw new Error('لم يتمكن لاعب من تهيئة الغرفة.');
+        }
+        if (hostTransaction.snapshot.val() === authUid) {
+          const current = await gameRef.once('value');
+          if (!current.child('status').exists()) {
+            await gameRef.update({
+              status: 'waiting',
+              phase: 'lobby',
+              round: 0,
+              createdAt: firebase.database.ServerValue.TIMESTAMP
+            });
+          }
+        }
+
+        playerRef = gameRef.child(`players/${authUid}`);
+        const existing = await playerRef.once('value');
+        const players = await gameRef.child('players').once('value');
+        const playerCount = Object.values(players.val() || {})
+          .filter(player => player.online !== false).length;
+        if (!existing.exists() && playerCount >= 10) {
+          throw new Error('اكتمل الحد الأقصى للعبة (10 لاعبين).');
+        }
+        await playerRef.set({
+          userId,
+          name: userName,
+          avatar: safeAvatar(avatar),
+          online: true
+        });
+        await playerRef.onDisconnect().update({ online: false });
+        db.ref('.info/connected').on('value', snapshot => {
+          if (snapshot.val() === true) playerRef.update({ online: true });
+        });
+        gameRef.on('value', snapshot => {
+          gameData = snapshot.val() || {};
+          render();
+        }, showFirebaseError);
+        document.addEventListener('click', event => {
+          const button = event.target.closest('button.vote');
+          if (button && button.dataset.uid) castVote(button.dataset.uid);
+        });
+      } catch (error) {
+        showFirebaseError(error);
+      }
+    }
+
+    connect();
+  </script>
+</body>
+</html>

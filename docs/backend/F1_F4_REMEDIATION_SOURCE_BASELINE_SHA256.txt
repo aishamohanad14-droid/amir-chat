@@ -1,0 +1,22 @@
+AMIR CHAT - Backend 1A F1-F4 Remediation Baseline
+Generated: 
+2026-12-05T21:35:33+03:00
+Scope: filters, app service/spec, API tests, OpenAPI, backend docs
+FileCount=
+15
+
+74e9f8d0899d1b20eb3bf108180cff808bfbd46b6b5bbbf2d39e16cafd3c7687  apps/api/src/app.service.spec.ts
+d8896013bf41c51918000f9bef02051cf7257a6991cc47d58de73b90184d882c  apps/api/src/app.service.ts
+ef86adcad9b8ddfbe8a9159a1e1fb6731c331e70615e8d38659f7e201b7a6a9e  apps/api/src/common/filters/http-exception.filter.spec.ts
+52ac79503c42dbf2d85b9b0dc866347e7d3588d8b24bf0e735c0a41731d2424c  apps/api/src/common/filters/http-exception.filter.ts
+0b0c0cad8ea0d92dd74bf834fd190539c9a650022e555e3c112ac8762360e71d  apps/api/test/app.e2e-spec.ts
+1e9f297e53ade4b961e15ab0445eaa0c8b1357319d36a216ae1c1ff63dfe3fe6  apps/api/test/openapi.contract.e2e-spec.ts
+ade2126fe463274c74f95f0db046361a1fe027d4429430946ab4d4446da20c27  apps/api/test/test-safety.setup.ts
+228181bac2e96b9272ef79064912f377d365ee2fff91484b43f6ce3793e54bca  docs/backend/API.md
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/backend/BACKEND_PHASE_1_IMPLEMENTATION_PLAN.md
+310ae60a26f36db239a7a54e79a6a89dd37c8631caa0a1aa2e523f377b66e3fd  docs/backend/BACKEND_PHASE_1A_IMPLEMENTATION_REPORT.md
+f051cbc0b1643ccbaacaa492627647696a3c243f03a2c2458894010281f86d92  docs/backend/BACKEND_PHASE_1A_SECURITY_AUDIT_REPORT.md
+d082af40a00da476070924f53f011f1afeb4661ac0c1a17d8522d2786ac55282  docs/backend/DEVELOPMENT.md
+4a543d781d12ff74d91d47106bd34fdf31f17a45ba36426b1c163dacd5bf70b5  docs/backend/SECURITY.md
+de6aa9c8f2d7fdee59a10780def50e7e7a4ed1182f5e42bce108f5a7b45f31ee  docs/backend/SOURCE_BASELINE_SHA256.txt
+c1f1bee8c0daa43427517a4ad32986228c1de1bb4e18c41b0a8dc240f8523165  docs/openapi.yaml
