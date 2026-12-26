@@ -6,6 +6,17 @@ packages, and local PostgreSQL/Redis infrastructure. Product features such as
 authentication, messaging, voice rooms, payments, gifts, and games are not
 implemented in this phase.
 
+## Android download
+
+The arm64 Android profile build is published on GitHub Releases:
+
+- [Download AMIR CHAT v1.0.0](https://github.com/aishamohanad14-droid/amir-chat/releases/download/v1.0.0/amir-chat-v1.0.0-arm64.apk)
+
+This APK is built for LAN testing and is configured for the development API
+endpoint used to build it. It cannot reach that LAN API from a different
+network unless the API is exposed on a reachable public endpoint and the APK
+is rebuilt with that endpoint.
+
 ## Repository structure
 
 ```text
